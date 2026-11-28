@@ -100,7 +100,11 @@ namespace TaxiKmer.PlayModeTests
             var nextShot = 0f;
             while (!street.DayFinished && Time.realtimeSinceStartup - realStart < 420f)
             {
-                if (Time.time > nextShot) { Shot($"route_{street.Shift.Clock.Display}"); nextShot = Time.time + 120f; }
+                if (Time.time > nextShot)
+                {
+                    Shot(nextShot == 0f || ((int)(Time.time / 120f)) % 2 == 0 ? $"route_{street.Shift.Clock.Display}" : $"propre_{street.Shift.Clock.Display}");
+                    nextShot = Time.time + 120f;
+                }
                 if (street.Shift.Clock.GameMinutes > driveUntilGameMinute && !street.Shift.Clock.IsOver)
                 {
                     street.Shift.Clock.Advance(1e6f);
@@ -168,7 +172,12 @@ namespace TaxiKmer.PlayModeTests
                 {
                     int w = Screen.width, h = Screen.height;
                     var rt = RenderTexture.GetTemporary(w, h, 24);
-                    var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay).ToList();
+                    // « propre_… » : le monde seul, sans l'interface (fonds des maquettes d'interface).
+                    var bare = Path.GetFileName(path).Contains("propre_");
+                    var canvases = bare ? new System.Collections.Generic.List<Canvas>()
+                        : Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay).ToList();
+                    var hidden = bare ? Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.enabled).ToList() : null;
+                    if (hidden != null) foreach (var c in hidden) c.enabled = false;
                     foreach (var c in canvases) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = cam.nearClipPlane + 0.05f; }
                     Canvas.ForceUpdateCanvases();
                     var previous = cam.targetTexture;
@@ -176,6 +185,7 @@ namespace TaxiKmer.PlayModeTests
                     cam.Render();
                     cam.targetTexture = previous;
                     foreach (var c in canvases) { c.renderMode = RenderMode.ScreenSpaceOverlay; c.worldCamera = null; }
+                    if (hidden != null) foreach (var c in hidden) c.enabled = true;
                     var active = RenderTexture.active;
                     RenderTexture.active = rt;
                     var tex = new Texture2D(w, h, TextureFormat.RGB24, false);

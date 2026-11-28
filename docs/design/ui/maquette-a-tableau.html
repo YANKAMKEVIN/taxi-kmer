@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Taxi Kmer · HUD A tableau de bord</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--y:#FFC93C}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1560px;height:720px;overflow:hidden;font-family:'Barlow Condensed',sans-serif;color:#fff;background:#000 url(fond.png) center/cover}
+/* planche de bord en bas, au centre, comme dans le taxi */
+.dash{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:760px;height:150px;
+ background:linear-gradient(#2a2622,#151210);border-radius:60px 60px 0 0;border-top:3px solid #3d3731;box-shadow:0 -8px 30px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:space-between;padding:0 50px}
+.gauge{width:124px;height:124px;border-radius:50%;background:radial-gradient(#1b1714 58%,#2e2823 60%);border:3px solid #4a423a;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.gauge b{font-size:40px;line-height:1}.gauge small{font-size:13px;opacity:.7;letter-spacing:1px}
+.needle{position:absolute;width:4px;height:50px;background:var(--y);left:58px;top:12px;transform-origin:2px 50px;transform:rotate(-40deg);border-radius:2px}
+.fuel .needle{background:#FF7A4A;transform:rotate(-25deg)}
+.lcd{width:300px;height:96px;border-radius:10px;background:#1e2a10;border:3px solid #0d1208;box-shadow:inset 0 0 18px rgba(0,0,0,.7);font-family:'Share Tech Mono',monospace;color:#B8F25A;padding:10px 16px;font-size:20px;line-height:1.35;text-shadow:0 0 6px rgba(184,242,90,.6)}
+.lcd small{font-size:14px;opacity:.75}
+/* rétroviseur central : heure et argent (en haut au centre) */
+.mirror{position:absolute;left:50%;transform:translateX(-50%);top:16px;width:430px;height:64px;border-radius:32px;background:linear-gradient(#25211d,#14110f);border:3px solid #3d3731;display:flex;align-items:center;justify-content:space-around;font-size:26px;font-weight:700}
+.mirror .m{color:var(--y)}
+.mirror small{font-size:14px;opacity:.65;font-weight:600}
+/* places : petite plaque au tableau de bord */
+.seats{display:grid;grid-template-columns:repeat(3,22px);gap:6px}
+.seats i{width:22px;height:22px;border-radius:6px;border:2px solid #6b6156}.seats i.on{background:var(--y);border-color:var(--y)}
+/* commandes : pédales et volant */
+.wheel{position:absolute;left:40px;bottom:30px;width:250px;height:250px;border-radius:50%;border:16px solid rgba(25,22,19,.75);box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.wheel:before{content:"";position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;background:rgba(25,22,19,.8)}
+.wheel span{position:absolute;top:50%;transform:translateY(-50%);font-size:40px;opacity:.9}.wheel .a{left:16px}.wheel .b{right:16px}
+.pedal{position:absolute;bottom:26px;width:96px;height:150px;border-radius:14px;background:rgba(25,22,19,.75);border:2px solid rgba(255,255,255,.18);display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;font-size:18px;font-weight:600;
+ background-image:repeating-linear-gradient(0deg,transparent 0 14px,rgba(255,255,255,.08) 14px 18px)}
+.brake{right:170px}.gas{right:40px;height:180px;border-color:var(--y)}
+.horn{position:absolute;right:46px;bottom:240px;width:84px;height:84px;border-radius:50%;background:rgba(25,22,19,.75);border:2px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:30px}
+.action{position:absolute;right:300px;bottom:180px;padding:14px 26px;border-radius:12px;background:var(--y);color:#14110f;font-weight:700;font-size:26px;border:3px solid #14110f}
+.bubble{position:absolute;left:50%;transform:translateX(-50%);top:104px;max-width:600px;padding:12px 20px;border-radius:14px;background:rgba(20,17,15,.8);font-size:22px;font-weight:500}
+.next{position:absolute;left:28px;top:20px;padding:10px 16px;border-radius:10px;background:rgba(20,17,15,.7);font-size:22px;font-weight:600}
+.next em{font-style:normal;color:#7CD992}
+.tag{position:absolute;left:310px;bottom:8px;font-size:13px;opacity:.6}
+</style></head><body>
+<div class="mirror"><div>09:26 <small>lun.</small></div><div class="m">4 500 <small>/ 6 000</small></div></div>
+<div class="next">Prochain arrêt : <em>Emana</em> · 650 m</div>
+<div class="bubble">« Le bailleur veut encore augmenter le loyer… »</div>
+<div class="dash">
+ <div class="gauge"><div class="needle"></div><b>29</b><small>KM/H</small></div>
+ <div class="lcd">♪ 98,7 RADIO NDAMBA<br><small>Le sport du quartier</small><br><small>Passagers 2/5</small></div>
+ <div class="seats"><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i></div>
+ <div class="gauge fuel"><div class="needle"></div><b>11</b><small>LITRES</small></div>
+</div>
+<div class="wheel"><span class="a">◀</span><span class="b">▶</span></div>
+<div class="pedal brake">FREIN</div><div class="pedal gas">GAZ</div>
+<div class="horn">📯</div>
+<div class="action">Faire descendre</div>
+<div class="tag">A · Tableau de bord</div>
+</body></html>

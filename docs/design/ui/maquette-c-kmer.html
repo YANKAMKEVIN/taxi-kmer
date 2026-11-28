@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Taxi Kmer · HUD C Kmer</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--y:#FFC93C;--ink:#1A1410;--red:#D9412B;--green:#1E8F4E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1560px;height:720px;overflow:hidden;font-family:'Baloo 2',sans-serif;color:var(--ink);background:#000 url(fond.png) center/cover}
+.card{position:absolute;background:var(--y);border:4px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink)}
+.chev{background-image:repeating-linear-gradient(-45deg,var(--ink) 0 10px,var(--y) 10px 20px);height:10px;border-radius:6px 6px 0 0;margin:-4px -4px 6px}
+.status{left:26px;top:22px;padding:0 18px 10px;min-width:330px}
+.status .row{display:flex;justify-content:space-between;align-items:baseline}
+.time{font-size:34px;font-weight:800}.day{font-size:16px;font-weight:700}
+.money{font-size:30px;font-weight:800}
+.bar{height:12px;border:3px solid var(--ink);border-radius:8px;background:#fff6d6;overflow:hidden;margin-top:4px}.bar i{display:block;width:75%;height:100%;background:var(--green)}
+.small{font-size:15px;font-weight:700}
+.next{left:50%;transform:translateX(-50%);top:22px;padding:6px 20px;background:#fff;font-size:22px;font-weight:800}
+.next span{color:var(--green)}
+.seats{right:26px;top:22px;padding:10px 12px;display:grid;grid-template-columns:repeat(3,32px);gap:7px;background:#fff}
+.seats i{width:32px;height:32px;border-radius:9px;border:3px solid var(--ink)}.seats i.on{background:var(--y)}.seats i.d{background:var(--ink)}
+.radio{right:26px;top:128px;padding:6px 14px;background:var(--ink);color:var(--y);font-size:17px;font-weight:700;border-color:var(--ink)}
+.bubble{position:absolute;left:50%;transform:translateX(-50%);top:104px;max-width:600px;padding:10px 20px;border-radius:20px;background:#fff;border:4px solid var(--ink);font-size:21px;font-weight:700;box-shadow:5px 5px 0 var(--ink)}
+.bubble:after{content:"";position:absolute;left:40px;bottom:-18px;border:12px solid transparent;border-top-color:var(--ink)}
+.speed{left:50%;transform:translateX(-50%);bottom:24px;padding:0 22px 4px;text-align:center}
+.speed b{font-size:52px;font-weight:800;line-height:1}.speed small{font-size:15px;font-weight:800}
+.btn{position:absolute;background:#fff;border:4px solid var(--ink);border-radius:24px;box-shadow:5px 5px 0 var(--ink);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800}
+.l{left:30px;bottom:34px;width:120px;height:110px}.r{left:166px;bottom:34px;width:120px;height:110px}
+.brake{right:178px;bottom:34px;width:120px;height:110px;background:var(--red);color:#fff;font-size:22px}
+.gas{right:30px;bottom:34px;width:130px;height:150px;background:var(--green);color:#fff;font-size:22px}
+.horn{right:46px;bottom:206px;width:96px;height:84px;font-size:20px}
+.action{right:200px;bottom:170px;padding:10px 24px;background:var(--y);font-size:24px;border-radius:30px}
+.tag{position:absolute;left:300px;bottom:8px;font-size:13px;color:#fff;opacity:.7}
+</style></head><body>
+<div class="card status"><div class="chev"></div>
+ <div class="row"><span class="time">09:26</span><span class="day">LUNDI · J1</span></div>
+ <div class="row"><span class="money">4 500 F</span><span class="small">versement 6 000</span></div>
+ <div class="bar"><i></i></div></div>
+<div class="card next">Prochain : <span>Emana</span> · 650 m</div>
+<div class="card seats"><i class="d"></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i></div>
+<div class="card radio">♪ Radio Ndamba 98,7</div>
+<div class="bubble">Le bailleur veut encore augmenter le loyer…</div>
+<div class="card speed"><b>29</b><br><small>KM/H</small></div>
+<div class="btn l">◀</div><div class="btn r">▶</div>
+<div class="btn brake">FREIN</div><div class="btn gas">GAZ</div>
+<div class="btn horn">PÔ-PÔ !</div>
+<div class="btn action">Faire descendre</div>
+<div class="tag">C · Kmer (couleurs du taxi)</div>
+</body></html>
