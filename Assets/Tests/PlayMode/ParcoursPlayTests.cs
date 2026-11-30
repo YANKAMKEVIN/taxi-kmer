@@ -37,6 +37,7 @@ namespace TaxiKmer.PlayModeTests
             foreach (var f in Directory.GetFiles(_shots, "*.png")) File.Delete(f);
             StreetView.TitleDone = false;
             PhoneResolution();
+            PlayerPrefs.DeleteKey(ChaseCamera.PrefKey); // départ en vue extérieure
         }
 
         /// <summary>
@@ -98,8 +99,31 @@ namespace TaxiKmer.PlayModeTests
             var driveUntilGameMinute = street.Shift.Clock.GameMinutes + 240;
             var realStart = Time.realtimeSinceStartup;
             var nextShot = 0f;
+            var viewSwitched = false;
+            var interiorUntil = 0f;
+            ChaseCamera chase = null;
+            var interiorShotAt = 0f;
             while (!street.DayFinished && Time.realtimeSinceStartup - realStart < 420f)
             {
+                // À mi-parcours, la vue intérieure (bouton « vue ») : captures du tableau de bord, puis retour dehors.
+                if (!viewSwitched && Time.realtimeSinceStartup - realStart > 50f)
+                {
+                    viewSwitched = true;
+                    chase = Object.FindFirstObjectByType<ChaseCamera>();
+                    chase.Interior = true; // le bouton lui-même est vérifié par MondeScenePlayTests
+                    interiorShotAt = Time.realtimeSinceStartup + 3f; // une fois la caméra posée à la place du chauffeur
+                    interiorUntil = Time.realtimeSinceStartup + 40f;
+                }
+                if (interiorShotAt > 0f && Time.realtimeSinceStartup > interiorShotAt)
+                {
+                    Shot($"interieur_{street.Shift.Clock.Display}");
+                    interiorShotAt = interiorUntil - 2f > Time.realtimeSinceStartup + 5f ? interiorUntil - 2f : 0f;
+                }
+                if (interiorUntil > 0f && Time.realtimeSinceStartup > interiorUntil)
+                {
+                    interiorUntil = 0f;
+                    chase.Interior = false;
+                }
                 if (Time.time > nextShot)
                 {
                     Shot(nextShot == 0f || ((int)(Time.time / 120f)) % 2 == 0 ? $"route_{street.Shift.Clock.Display}" : $"propre_{street.Shift.Clock.Display}");

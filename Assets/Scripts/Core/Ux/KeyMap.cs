@@ -17,6 +17,7 @@ namespace TaxiKmer.Core.Ux
         /// <summary>Pause, et retour dans les menus (aussi le bouton Retour d'Android).</summary>
         Pause,
         Quality,
+        View,
         ResetCar,
         Radio,
         HaggleAccept,
@@ -67,6 +68,7 @@ namespace TaxiKmer.Core.Ux
             B(KeyAction.Action, "action, valider", "E / Entrée", "E", "Return"),
             B(KeyAction.Pause, "pause, retour", "Échap", "Escape"),
             B(KeyAction.Quality, "qualité", "G", "G"),
+            B(KeyAction.View, "vue intérieure / extérieure", "C", "C"),
             B(KeyAction.ResetCar, "remettre sur la route", "R", "R"),
             B(KeyAction.Radio, "radio", "B", "B"),
             B(KeyAction.HaggleAccept, "accepter la contre-offre", "O", "O"),
@@ -116,7 +118,7 @@ namespace TaxiKmer.Core.Ux
                 sb.Append(string.Join(" · ", parts));
             }
             Line(KeyAction.Accelerate, KeyAction.Brake, KeyAction.Left, KeyAction.Right);
-            Line(KeyAction.Action, KeyAction.Horn, KeyAction.Radio, KeyAction.Quality, KeyAction.ResetCar, KeyAction.Pause);
+            Line(KeyAction.Action, KeyAction.Horn, KeyAction.Radio, KeyAction.View, KeyAction.Quality, KeyAction.ResetCar, KeyAction.Pause);
             Line(KeyAction.HaggleAccept, KeyAction.HaggleRefuse, KeyAction.RefusalLetGo, KeyAction.RefusalCallPolice);
             Line(KeyAction.PushTaxi, KeyAction.CallTechnician, KeyAction.SpareWheel, KeyAction.CallMechanic, KeyAction.CrashYes, KeyAction.CrashNo);
             sb.Append("\nF1-F3 réponses aux passagers · 1-5 choix au contrôle de police");

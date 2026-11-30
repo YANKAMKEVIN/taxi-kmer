@@ -16,6 +16,8 @@ namespace TaxiKmer.Core.Driving
         Pause,
         /// <summary>Bouton « Qualité : Moyen » (tâche 1.7) : chaque appui passe au niveau suivant (Bas → Moyen → Haut → Bas).</summary>
         Quality,
+        /// <summary>Bascule de la caméra : vue intérieure (au volant) ou derrière le taxi.</summary>
+        View,
     }
 
     public enum ScreenCorner
@@ -113,6 +115,7 @@ namespace TaxiKmer.Core.Driving
                     new ControlZone { control = DriveControl.Horn, corner = ScreenCorner.BottomRight, side = 0.09f, edge = 0.31f, width = 0.12f, height = 0.12f, label = "Klaxon" },
                     new ControlZone { control = DriveControl.Action, corner = ScreenCorner.BottomRight, side = 0.27f, edge = 0.27f, width = 0.36f, height = 0.09f, label = "" },
                     new ControlZone { control = DriveControl.Pause, corner = ScreenCorner.TopRight, side = 0.29f, edge = 0.035f, width = 0.085f, height = 0.085f, label = "II" },
+                    new ControlZone { control = DriveControl.View, corner = ScreenCorner.TopRight, side = 0.29f, edge = 0.135f, width = 0.085f, height = 0.085f, label = "Vue" },
                 },
             };
         }
