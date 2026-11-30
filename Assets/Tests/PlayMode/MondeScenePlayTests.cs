@@ -64,6 +64,9 @@ namespace TaxiKmer.PlayModeTests
 
             // Au départ (dispensaire), les clients du dispensaire appellent le taxi qui part vers Étoudi.
             var street = view.Street;
+            // Réservoir plein : à sec, les passagers descendent sans payer (panne sèche) et le test perdait son client
+            // (vu en CI le 30/11 : « passagers 0 » à la destination).
+            street.Shift.Tank?.Set(street.Shift.Tank.Capacity);
             var state = new TaxiOnRoute { Along = taxi.startDistance, Direction = 1, Lateral = 2f, SpeedKmh = 0f };
             street.Update(0.1f, state);
             Assert.IsTrue(street.Waiting.Any(c => c.Calling), "Un client du dispensaire appelle");
@@ -81,7 +84,7 @@ namespace TaxiKmer.PlayModeTests
             var seen = view.TaxiOnRouteNow();
             Assert.IsTrue(controls.ActionVisible, "Bouton « Faire descendre » affiché à la destination ; " +
                 $"action {street.AvailableAction(seen).Kind}, {seen.SpeedKmh:0.0} km/h, écart {seen.Lateral:0.0} m, à {seen.Along:0}/{dest.distanceAlongRouteMeters:0} m, " +
-                $"passagers {street.Shift.Cabin.PassengerCount}, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
+                $"passagers {street.Shift.Cabin.PassengerCount}, carburant {street.Shift.Tank?.Litres:0.0} L, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
             StringAssert.StartsWith("Faire descendre", controls.ActionLabel);
             var marker = GameObject.Find("Repère " + dest.name);
             Assert.IsNotNull(marker, "Repère de destination visible");
