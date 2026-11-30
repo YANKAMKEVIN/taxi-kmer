@@ -39,7 +39,7 @@ namespace TaxiKmer.Driving
 
         private static readonly Color Positive = new Color(0.45f, 0.9f, 0.45f);
         private static readonly Color Negative = new Color(1f, 0.45f, 0.4f);
-        private static readonly Color ButtonColor = new Color(0.1f, 0.45f, 0.2f, 0.95f);
+        private static readonly Color ButtonColor = UiTheme.Yellow; // interface B
 
         public void Show(DaySummary s, DayClosure c, string clock, Font font, string weekday = "", string reputationLine = "")
         {
@@ -147,11 +147,12 @@ namespace TaxiKmer.Driving
             _backdrop = UiKit.NewImage(root, "Fond", new Color(0f, 0f, 0f, 0.55f));
             UiKit.Fill(_backdrop.rectTransform);
 
-            _panelImage = UiKit.NewImage(root, "Panneau", new Color(0.08f, 0.08f, 0.1f, 0.97f), UiKit.Rounded);
+            _panelImage = UiKit.NewImage(root, "Panneau", new Color(0.078f, 0.067f, 0.059f, 0.95f), UiKit.Rounded);
             _panel = _panelImage.rectTransform;
             _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(0.5f, 0.5f);
 
-            _title = NewText(_panel, TextAnchor.UpperCenter, new Color(1f, 0.82f, 0.1f));
+            _title = NewText(_panel, TextAnchor.UpperCenter, UiTheme.Yellow);
+            _title.font = UiTheme.Bold;
             _labels = new Text[_values.Length];
             _amounts = new Text[_values.Length];
             for (var i = 0; i < _values.Length; i++)
@@ -227,17 +228,17 @@ namespace TaxiKmer.Driving
 
             // Note (propriétaire, garde à vue, passagers partis sans payer) : jusqu'à trois lignes dans 0,09 d'écran.
             var noteLines = _note.text.Split('\n').Length;
-            Place(_note, pad, h * 0.61f, w - 2 * pad, h * 0.09f, h * Mathf.Min(0.04f, 0.075f / noteLines));
+            Place(_note, pad, h * 0.6f, w - 2 * pad, h * 0.08f, h * Mathf.Min(0.03f, 0.066f / noteLines)); // au-dessus du bouton
             _note.enabled = _reveal.NoteVisible;
 
             _button.anchorMin = _button.anchorMax = new Vector2(0.5f, 0f);
             _button.pivot = new Vector2(0.5f, 0f);
             _button.sizeDelta = new Vector2(h * 0.6f, h * 0.13f);
-            _button.anchoredPosition = new Vector2(0f, h * 0.04f);
+            _button.anchoredPosition = new Vector2(0f, h * 0.03f);
             _buttonLabel.fontSize = Mathf.RoundToInt(h * 0.055f);
             var ready = _reveal.Done;
             _buttonImage.color = ready ? ButtonColor : new Color(ButtonColor.r, ButtonColor.g, ButtonColor.b, 0.35f);
-            _buttonLabel.color = ready ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+            _buttonLabel.color = ready ? UiTheme.Ink : new Color(0.08f, 0.07f, 0.06f, 0.45f);
         }
 
         /// <summary>Texte placé depuis le coin haut gauche du panneau.</summary>

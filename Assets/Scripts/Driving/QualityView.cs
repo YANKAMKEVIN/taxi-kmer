@@ -87,6 +87,12 @@ namespace TaxiKmer.Driving
             if (_camera != null) _camera.farClipPlane = Current.drawDistance;
         }
 
+        /// <summary>Niveau suivant (Bas → Moyen → Haut → Bas), gardé pour les prochains lancements (bouton des réglages).</summary>
+        public void Cycle() => Apply(_config.Next(_level), save: true);
+
+        /// <summary>« Qualité : Moyen » (bouton des réglages).</summary>
+        public string MenuLabel => $"Qualité : {Current.name}";
+
         private string Label()
         {
             var text = $"Qualité : {Current.name}";

@@ -75,9 +75,9 @@ namespace TaxiKmer.Core.Driving
     }
 
     /// <summary>
-    /// Disposition des commandes tactiles (décision de Kevin, jalon 1) : à gauche les flèches ← →,
-    /// à droite la grande pédale d'accélérateur et la pédale de frein / marche arrière, en haut à droite le klaxon ;
-    /// bouton contextuel (faire monter, faire descendre) en haut au centre ; pause à gauche du klaxon ; bouton de qualité à gauche, entre le plan des places et les flèches.
+    /// Disposition des commandes tactiles (décision de Kevin, jalon 1 ; interface B « épurée » du 30/11) : en bas à gauche
+    /// les flèches ← →, en bas à droite l'accélérateur et le frein / marche arrière, le klaxon au-dessus de l'accélérateur
+    /// et le bouton contextuel (faire monter, faire descendre) au-dessus des pédales ; pause en haut à droite.
     /// </summary>
     [Serializable]
     public class ControlLayout
@@ -102,16 +102,17 @@ namespace TaxiKmer.Core.Driving
         {
             return new ControlLayout
             {
+                // Direction B « épurée » (maquette du 30/11) : ronds discrets aux coins, bouton contextuel en pastille
+                // au-dessus des pédales ; la qualité graphique se règle dans les réglages (touche G au clavier).
                 zones = new[]
                 {
-                    new ControlZone { control = DriveControl.SteerLeft, corner = ScreenCorner.BottomLeft, side = 0.04f, edge = 0.05f, width = 0.27f, height = 0.32f, label = "◄" },
-                    new ControlZone { control = DriveControl.SteerRight, corner = ScreenCorner.BottomLeft, side = 0.35f, edge = 0.05f, width = 0.27f, height = 0.32f, label = "►" },
-                    new ControlZone { control = DriveControl.Accelerate, corner = ScreenCorner.BottomRight, side = 0.04f, edge = 0.05f, width = 0.22f, height = 0.48f, label = "Accélérer" },
-                    new ControlZone { control = DriveControl.Brake, corner = ScreenCorner.BottomRight, side = 0.30f, edge = 0.05f, width = 0.22f, height = 0.28f, label = "Frein\nArrière" },
-                    new ControlZone { control = DriveControl.Horn, corner = ScreenCorner.TopRight, side = 0.04f, edge = 0.05f, width = 0.24f, height = 0.24f, label = "Klaxon" },
-                    new ControlZone { control = DriveControl.Action, corner = ScreenCorner.TopCenter, side = 0f, edge = 0.12f, width = 0.5f, height = 0.16f, label = "" },
-                    new ControlZone { control = DriveControl.Pause, corner = ScreenCorner.TopRight, side = 0.31f, edge = 0.05f, width = 0.1f, height = 0.1f, label = "II" },
-                    new ControlZone { control = DriveControl.Quality, corner = ScreenCorner.TopLeft, side = 0.04f, edge = 0.555f, width = 0.42f, height = 0.065f, label = "Qualité" },
+                    new ControlZone { control = DriveControl.SteerLeft, corner = ScreenCorner.BottomLeft, side = 0.05f, edge = 0.055f, width = 0.17f, height = 0.17f, label = "◄" },
+                    new ControlZone { control = DriveControl.SteerRight, corner = ScreenCorner.BottomLeft, side = 0.245f, edge = 0.055f, width = 0.17f, height = 0.17f, label = "►" },
+                    new ControlZone { control = DriveControl.Accelerate, corner = ScreenCorner.BottomRight, side = 0.055f, edge = 0.083f, width = 0.19f, height = 0.19f, label = "Accélérer" },
+                    new ControlZone { control = DriveControl.Brake, corner = ScreenCorner.BottomRight, side = 0.27f, edge = 0.055f, width = 0.155f, height = 0.155f, label = "Frein / arrière" },
+                    new ControlZone { control = DriveControl.Horn, corner = ScreenCorner.BottomRight, side = 0.09f, edge = 0.31f, width = 0.12f, height = 0.12f, label = "Klaxon" },
+                    new ControlZone { control = DriveControl.Action, corner = ScreenCorner.BottomRight, side = 0.27f, edge = 0.27f, width = 0.36f, height = 0.09f, label = "" },
+                    new ControlZone { control = DriveControl.Pause, corner = ScreenCorner.TopRight, side = 0.29f, edge = 0.035f, width = 0.085f, height = 0.085f, label = "II" },
                 },
             };
         }

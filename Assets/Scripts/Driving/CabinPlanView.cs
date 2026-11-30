@@ -41,10 +41,8 @@ namespace TaxiKmer.Driving
             var go = new GameObject("Places du taxi", typeof(RectTransform));
             go.transform.SetParent(overlay, false);
             _root = (RectTransform)go.transform;
-            _body = UiKit.NewImage(_root, "Caisse", new Color(0.05f, 0.05f, 0.07f, 0.6f), UiKit.Rounded);
+            _body = UiTheme.Panel(_root, "Caisse"); // verre fumé (interface B)
             UiKit.Fill(_body.rectTransform);
-            var outline = UiKit.NewImage(_root, "Contour", new Color(1f, 0.82f, 0.1f, 0.9f), UiKit.Frame);
-            UiKit.Fill(outline.rectTransform);
             _wheel = UiKit.NewImage(_root, "Volant", new Color(0.75f, 0.75f, 0.75f, 0.8f), UiKit.Ring);
             for (var i = 0; i < 5; i++)
             {
@@ -65,13 +63,17 @@ namespace TaxiKmer.Driving
             _refusedUntil = Time.time + BlinkSeconds;
         }
 
+        /// <summary>Taille du plan (fractions de la hauteur d'écran) : la radio se place dessous.</summary>
+        public const float Width = 0.22f, Height = 0.16f;
+
         public void Update(TaxiCabin cabin, bool visible)
         {
             _root.gameObject.SetActive(visible);
             if (!visible) return;
             float h = Screen.height;
-            float w = h * 0.2f, ht = h * 0.25f, pad = h * 0.015f;
-            UiKit.PlaceTopLeft(_root, h * 0.04f, h * (ShiftGaugesView.BottomFraction + 0.02f), w, ht);
+            // En haut à droite (interface B), compact : deux rangées de trois places.
+            float w = h * Width, ht = h * Height, pad = h * 0.014f;
+            UiKit.PlaceTopLeft(_root, Screen.width - h * 0.04f - w, h * 0.035f, w, ht);
 
             var refused = Time.time < _refusedUntil ? _refused : null;
             var seats = CabinPlan.Seats(cabin, refused);

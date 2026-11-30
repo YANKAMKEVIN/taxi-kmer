@@ -46,6 +46,7 @@ namespace TaxiKmer.Driving
         private readonly List<Rect> _placed = new List<Rect>();
         private readonly List<Image> _markerLabels = new List<Image>();
         private readonly Text[] _messageLines = new Text[2];
+        private readonly Image[] _messagePanels = new Image[2];
         private readonly MessageStack _messages = new MessageStack(2);
         private readonly List<(Text text, float start, int amount)> _pops = new List<(Text, float, int)>();
         private readonly RollingCounter _revenue = new RollingCounter(0);
@@ -84,6 +85,7 @@ namespace TaxiKmer.Driving
         private GameMenu _menu;
         private Canvas _hudCanvas;
         private TrafficView _trafficView;
+        private QualityView _qualityView;
         private TaxiSounds _sounds;
         private GameMenuView _menuView;
         private readonly GameSettings _settings = new GameSettings();
@@ -200,8 +202,9 @@ namespace TaxiKmer.Driving
             _tutorial = new Tutorial(PlayerPrefs.GetInt(TutorialDoneKey, 0) == 0, shift.Ledger.Versement);
             BuildHud();
             _gauges = new ShiftGaugesView(controls.Overlay, controls.Font);
-            _pushButton = UiKit.NewButton(controls.Overlay, controls.Font, FuelGauge.PushLabel, new Color(0.3f, 0.3f, 0.35f, 0.95f), out _pushText);
-            _technicianButton = UiKit.NewButton(controls.Overlay, controls.Font, "", new Color(0.12f, 0.55f, 0.25f, 0.95f), out _technicianText);
+            _pushButton = UiKit.NewButton(controls.Overlay, controls.Font, FuelGauge.PushLabel, UiTheme.GlassStrong, out _pushText);
+            _technicianButton = UiKit.NewButton(controls.Overlay, controls.Font, "", UiTheme.Yellow, out _technicianText);
+            _technicianText.color = UiTheme.Ink;
             _pushButton.gameObject.SetActive(false);
             _technicianButton.gameObject.SetActive(false);
             var radio = Load("Data/radio", new Core.Radio.RadioConfig());
@@ -236,6 +239,7 @@ namespace TaxiKmer.Driving
             if (_police != null) foreach (var post in _police.Police.Schedule.Posts) _postViews.Add(MakePolicePost(post));
             _menu = new GameMenu(!TitleDone);
             _menuView = new GameMenuView(transform, controls.Font);
+            _qualityView = controls.GetComponent<QualityView>();
             _settings.Volume = PlayerPrefs.GetFloat(VolumeKey, GameSettings.DefaultVolume);
             AudioListener.volume = _settings.Volume;
             _settings.Vibration = PlayerPrefs.GetInt(VibrationKey, 1) == 1;
@@ -311,6 +315,7 @@ namespace TaxiKmer.Driving
             // Menu d'abord : la touche qui ouvre la pause ne doit pas la refermer dans la même image.
             // Le bilan passe devant tout (l'écran titre ne reste pas affiché par-dessus).
             var pending = _menu.Screen == MenuScreen.Pause && !Street.DayFinished ? CurrentPendingChoices() : default; // seulement en pause (projection du taxi)
+            if (_menu.Screen == MenuScreen.Settings && _qualityView != null) _menuView.QualityLabel = _qualityView.MenuLabel;
             ApplyMenu(_menuView.Update(Street.DayFinished ? MenuScreen.None : _menu.Screen, _settings, shift.Cabin.PassengerCount,
                 _police != null ? _police.Police.Papers.Summary(_police.Police.Day) : "", pending), pending);
             if (controls.PauseTriggered && !Street.DayFinished && _menu.Pause()) SetTimeStopped(true);
@@ -464,6 +469,10 @@ namespace TaxiKmer.Driving
                 case MenuChoice.EndDay:
                     if (_menu.EndDay(pending)) Street.EndDayNow(); // refusé tant qu'un choix attend (le bouton dit lequel)
                     break;
+                case MenuChoice.CycleQuality:
+                    var quality = controls.GetComponent<QualityView>();
+                    if (quality != null) quality.Cycle();
+                    break;
                 case MenuChoice.ToggleVibration:
                     _settings.Vibration = !_settings.Vibration;
                     Haptics.Enabled = _settings.Vibration;
@@ -533,12 +542,12 @@ namespace TaxiKmer.Driving
             if (!show) return;
             var h = Screen.height;
             _tutorialText.text = _tutorial.Instruction;
-            _tutorialText.fontSize = Mathf.RoundToInt(h * 0.04f);
+            _tutorialText.fontSize = Mathf.RoundToInt(h * 0.032f);
             // Entre le plan des places (gauche) et la colonne du klaxon et de la radio (droite).
             var w = Mathf.Max(h * 0.6f, Mathf.Min(h * 1.1f, Screen.width - h * 1.12f));
             var r = _tutorialPanel.rectTransform;
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
-            r.anchoredPosition = new Vector2(0f, -h * 0.30f);
+            r.anchoredPosition = new Vector2(0f, -h * 0.29f); // sous la frise et la bulle des passagers
             r.sizeDelta = new Vector2(w, Mathf.Max(h * 0.09f, _tutorialText.preferredHeight + h * 0.03f));
         }
 
@@ -1015,7 +1024,7 @@ namespace TaxiKmer.Driving
         {
             while (_markerLabels.Count <= index)
             {
-                var bg = UiKit.NewImage(controls.Overlay, "Nom du repère", new Color(0.05f, 0.25f, 0.1f, 0.85f), UiKit.Rounded);
+                var bg = UiKit.NewImage(controls.Overlay, "Nom du repère", new Color(0.06f, 0.3f, 0.14f, 0.82f), UiKit.Rounded);
                 var r = bg.rectTransform;
                 r.anchorMin = r.anchorMax = Vector2.zero;
                 r.pivot = new Vector2(0.5f, 0f);
@@ -1033,9 +1042,24 @@ namespace TaxiKmer.Driving
             var text2 = label.GetComponentInChildren<Text>();
             text2.text = text;
             text2.fontSize = Mathf.RoundToInt(h * Mathf.Clamp(1.2f / screen.z, 0.026f, 0.04f));
-            label.rectTransform.sizeDelta = new Vector2(text2.preferredWidth + h * 0.03f, text2.fontSize * 1.6f);
-            label.rectTransform.anchoredPosition = new Vector2(screen.x, screen.y);
+            var size = new Vector2(text2.preferredWidth + h * 0.03f, text2.fontSize * 1.6f);
+            label.rectTransform.sizeDelta = size;
+            // Les repères lointains se rejoignent à l'écran : un nom qui en chevauche un autre monte d'un cran (vu le 30/11).
+            if (index == 0) _labelRects.Clear();
+            var pos = new Vector2(screen.x, screen.y);
+            for (var guard = 0; guard < 6; guard++)
+            {
+                var rect = new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y);
+                var hit = false;
+                foreach (var other in _labelRects)
+                    if (other.Overlaps(rect)) { pos.y = other.yMax + h * 0.006f; hit = true; break; }
+                if (!hit) break;
+            }
+            _labelRects.Add(new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y));
+            label.rectTransform.anchoredPosition = pos;
         }
+
+        private readonly List<Rect> _labelRects = new List<Rect>();
 
         // ---------- Interface ----------
 
@@ -1043,6 +1067,10 @@ namespace TaxiKmer.Driving
         {
             for (var i = 0; i < _messageLines.Length; i++)
             {
+                // Interface B : chaque message dans une pastille de verre fumé (posée avant le texte : dessous).
+                _messagePanels[i] = UiTheme.Panel(controls.Overlay, "Message");
+                var pr = _messagePanels[i].rectTransform;
+                pr.anchorMin = pr.anchorMax = pr.pivot = new Vector2(0.5f, 1f);
                 _messageLines[i] = NewText(TextAnchor.MiddleCenter);
                 var tr = _messageLines[i].rectTransform;
                 tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(0.5f, 1f);
@@ -1055,8 +1083,8 @@ namespace TaxiKmer.Driving
             var er = _endReminder.rectTransform;
             er.anchorMin = er.anchorMax = er.pivot = new Vector2(0.5f, 0f);
 
-            _tutorialPanel = UiKit.NewImage(controls.Overlay, "Tutoriel", new Color(0.05f, 0.05f, 0.07f, 0.82f), UiKit.Rounded);
-            _tutorialText = UiKit.NewText(_tutorialPanel.transform, controls.Font, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.55f));
+            _tutorialPanel = UiTheme.Panel(controls.Overlay, "Tutoriel", strong: true);
+            _tutorialText = UiKit.NewText(_tutorialPanel.transform, UiTheme.Font, TextAnchor.MiddleCenter, UiTheme.Yellow);
             UiKit.Fill(_tutorialText.rectTransform, Screen.height * 0.015f);
             _tutorialPanel.gameObject.SetActive(false);
         }
@@ -1071,7 +1099,7 @@ namespace TaxiKmer.Driving
             t.color = Color.white;
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            go.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
+            UiTheme.SoftShadow(t);
             return t;
         }
 
@@ -1178,23 +1206,29 @@ namespace TaxiKmer.Driving
             var lines = _messageBuffer;
             if (Street.DayFinished) lines.Clear();
             else _messages.CopyVisible(Time.time, lines);
-            var top = _tutorialPanel.gameObject.activeSelf ? h * 0.42f : h * 0.30f;
+            var top = _tutorialPanel.gameObject.activeSelf ? h * 0.42f : h * 0.36f;
             for (var i = 0; i < _messageLines.Length; i++)
             {
                 var line = _messageLines[i];
                 line.enabled = i < lines.Count;
+                _messagePanels[i].gameObject.SetActive(line.enabled);
                 if (!line.enabled) continue;
                 line.text = lines[i];
                 // Entre le plan des places (gauche) et le klaxon (droite) ; un message long rapetisse au lieu de déborder
                 // de l'écran (vu le 27/11 : le message d'accrochage sortait des deux côtés).
-                line.fontSize = Mathf.RoundToInt(h * (i == 0 ? 0.045f : 0.036f));
+                line.fontSize = Mathf.RoundToInt(h * (i == 0 ? 0.034f : 0.028f));
                 line.horizontalOverflow = HorizontalWrapMode.Wrap;
                 line.resizeTextForBestFit = true;
                 line.resizeTextMaxSize = line.fontSize;
                 line.resizeTextMinSize = Mathf.RoundToInt(h * 0.022f);
-                line.color = i == 0 ? Color.white : new Color(1f, 1f, 1f, 0.75f);
-                line.rectTransform.anchoredPosition = new Vector2(0f, -(top + i * h * 0.07f));
-                line.rectTransform.sizeDelta = new Vector2(Mathf.Min(h * 1.4f, Screen.width - h * 0.62f), h * 0.07f);
+                line.color = i == 0 ? Color.white : UiTheme.Muted;
+                var maxW = Mathf.Min(h * 1.3f, Screen.width - h * 0.9f);
+                var lineY = -(top + i * h * 0.075f);
+                line.rectTransform.anchoredPosition = new Vector2(0f, lineY);
+                line.rectTransform.sizeDelta = new Vector2(maxW - h * 0.05f, h * 0.065f);
+                var pr = _messagePanels[i].rectTransform;
+                pr.anchoredPosition = new Vector2(0f, lineY);
+                pr.sizeDelta = new Vector2(Mathf.Min(maxW, line.preferredWidth + h * 0.06f), h * 0.065f);
             }
         }
 

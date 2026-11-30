@@ -31,7 +31,7 @@ namespace TaxiKmer.Core.Quality
         /// <summary>Niveau choisi au premier lancement (0 = Bas, 1 = Moyen, 2 = Haut).</summary>
         public int defaultLevel = 1;
         /// <summary>Afficher le compteur d'images par seconde à côté du bouton (pour les essais sur téléphone).</summary>
-        public bool showFrameRate = true;
+        public bool showFrameRate = false;
         /// <summary>Durée sur laquelle le compteur fait sa moyenne, en secondes.</summary>
         public float frameRateWindowSeconds = 1f;
         public QualityLevel[] levels = DefaultLevels();

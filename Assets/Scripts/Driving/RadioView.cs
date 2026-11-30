@@ -27,15 +27,19 @@ namespace TaxiKmer.Driving
         public RadioView(RectTransform overlay, Font font, GameObject taxi, RadioConfig config)
         {
             Radio = new CarRadio(config);
-            _button = UiKit.NewButton(overlay, font, "", new Color(0.12f, 0.12f, 0.16f, 0.85f), out _label);
+            // Interface B : pastille de verre fumé sous le plan des places, texte aligné à gauche.
+            _button = UiKit.NewButton(overlay, UiTheme.Font, "", UiTheme.Glass, out _label);
             _label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _label.alignment = TextAnchor.MiddleLeft;
+            _label.rectTransform.offsetMin = new Vector2(14f, 0f);
             _source = taxi.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.loop = false;
             _source.spatialBlend = 0f;
             _source.volume = Mathf.Clamp01(config.volume);
             // Annonces, publicités et flashs en texte à l'écran (pistes vides : c'est tout ce que diffuse la radio).
-            _subtitle = UiKit.NewText(overlay, font, TextAnchor.UpperRight, new Color(1f, 0.95f, 0.75f));
+            _subtitle = UiKit.NewText(overlay, UiTheme.Font, TextAnchor.UpperRight, UiTheme.Muted);
+            UiTheme.SoftShadow(_subtitle);
         }
 
         /// <param name="inTaxi">Le chauffeur conduit (false : pause, bilan).</param>
@@ -52,9 +56,9 @@ namespace TaxiKmer.Driving
             var h = Screen.height;
             var r = _button.rectTransform;
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 1f);
-            r.anchoredPosition = new Vector2(-h * 0.04f, -h * (ShiftGaugesView.BottomFraction + 0.02f));
-            r.sizeDelta = new Vector2(h * 0.5f, h * 0.08f);
-            _label.fontSize = Mathf.RoundToInt(h * 0.026f);
+            r.anchoredPosition = new Vector2(-h * 0.04f, -h * (0.035f + CabinPlanView.Height + 0.015f));
+            r.sizeDelta = new Vector2(h * 0.36f, h * 0.075f);
+            _label.fontSize = Mathf.RoundToInt(h * 0.024f);
             var playing = Radio.NowPlaying;
             var button = Radio.ButtonLabel;
             if (playing != _shownPlaying || button != _shownButton || h != _shownHeight)
@@ -63,7 +67,7 @@ namespace TaxiKmer.Driving
                 _shownPlaying = playing;
                 _shownButton = button;
                 _shownHeight = h;
-                _label.text = playing.Length > 0 ? $"{button}\n<size={Mathf.RoundToInt(h * 0.02f)}>{playing}</size>" : button;
+                _label.text = playing.Length > 0 ? $"♪ {button}\n<size={Mathf.RoundToInt(h * 0.019f)}><color=#FFFFFFB8>{playing}</color></size>" : $"♪ {button}";
             }
             _label.supportRichText = true;
 
@@ -73,9 +77,9 @@ namespace TaxiKmer.Driving
             {
                 var sr = _subtitle.rectTransform;
                 sr.anchorMin = sr.anchorMax = sr.pivot = new Vector2(1f, 1f);
-                sr.anchoredPosition = new Vector2(-h * 0.04f, -h * (ShiftGaugesView.BottomFraction + 0.11f));
-                sr.sizeDelta = new Vector2(h * 0.5f, h * 0.14f); // colonne du bouton : ne passe pas sous la consigne du tutoriel
-                _subtitle.fontSize = Mathf.RoundToInt(h * 0.024f);
+                sr.anchoredPosition = new Vector2(-h * 0.045f, -h * (0.035f + CabinPlanView.Height + 0.1f));
+                sr.sizeDelta = new Vector2(h * 0.36f, h * 0.14f); // colonne de la radio : ne passe pas sous la consigne du tutoriel
+                _subtitle.fontSize = Mathf.RoundToInt(h * 0.021f);
                 if (text != _shownSubtitle) { _shownSubtitle = text; _subtitle.text = $"« {text} »"; }
             }
             _source.volume = Radio.Volume;
