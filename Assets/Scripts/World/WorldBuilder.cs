@@ -182,9 +182,39 @@ namespace TaxiKmer.World
                 return false;
             }
             var list = RoadsideProps.Plan(config, data.route?.xz, stopsAlong, Dual, NearOtherRoad, 2711);
-            foreach (var p in list) PropBuilder.Build(GetSet(props, Cell(p.X, p.Z)), p, config);
+            var models = new GameObject("Objets de rue").transform;
+            models.SetParent(transform, false);
+            foreach (var p in list)
+            {
+                if (RoadsideProps.IsModel(p.Kind)) PlaceModel(models, p);
+                else PropBuilder.Build(GetSet(props, Cell(p.X, p.Z)), p, config);
+            }
             return list;
         }
+
+        /// <summary>Modèle scanné (Resources/Art/Props) posé au sol, orienté au hasard ; absent : rien (pas d'erreur).</summary>
+        private static void PlaceModel(Transform parent, Prop p)
+        {
+            var name = p.Kind switch
+            {
+                PropKind.Chair => "plastic_monobloc_chair_01",
+                PropKind.Crate => "plastic_crate_01",
+                PropKind.Jerrycan => "plastic_jerrycan",
+                PropKind.Tyre => "old_tyre",
+                PropKind.Barrel => "Barrel_01",
+                PropKind.CementBag => "cement_bag",
+                _ => "wooden_crate_01",
+            };
+            if (!PropModels.TryGetValue(name, out var prefab)) PropModels[name] = prefab = Resources.Load<GameObject>($"Art/Props/{name}/{name}");
+            if (prefab == null) return;
+            var go = Instantiate(prefab, parent);
+            go.name = name;
+            go.transform.SetPositionAndRotation(new Vector3(p.X, 0f, p.Z), Quaternion.LookRotation(new Vector3(p.DirX, 0f, p.DirZ) + new Vector3(0f, 0f, 1e-4f), Vector3.up));
+            go.isStatic = true;
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+        }
+
+        private static readonly Dictionary<string, GameObject> PropModels = new Dictionary<string, GameObject>();
 
         private static float SegmentDistance(float x, float z, float ax, float az, float bx, float bz)
         {
@@ -202,7 +232,7 @@ namespace TaxiKmer.World
             group.SetParent(root, false);
             foreach (var p in props)
             {
-                if (p.Kind == PropKind.Stall) continue;
+                if (p.Kind == PropKind.Stall || RoadsideProps.IsModel(p.Kind)) continue;
                 var go = new GameObject(p.Kind.ToString());
                 go.transform.SetParent(group, false);
                 go.transform.position = new Vector3(p.X, 2f, p.Z);
