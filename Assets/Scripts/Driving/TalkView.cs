@@ -123,7 +123,7 @@ namespace TaxiKmer.Driving
             _dispute.gameObject.SetActive(show);
             if (!show) { _haggleShown = null; _refusalShown = null; return ""; }
             var hgt = Screen.height;
-            UiKit.PlaceTopCenter(_dispute.rectTransform, hgt * 0.34f, hgt * 0.9f, hgt * 0.26f);
+            UiKit.PlaceTopCenter(_dispute.rectTransform, hgt * 0.47f, hgt * 0.9f, hgt * 0.24f); // sous les messages (ils restent lisibles)
             UiKit.PlaceTopCenter(_disputeText.rectTransform, hgt * 0.02f, hgt * 0.85f, hgt * 0.1f);
             _disputeText.fontSize = _yesText.fontSize = _noText.fontSize = Mathf.RoundToInt(hgt * 0.03f);
             UiKit.PlaceTopCenter(_yes.rectTransform, hgt * 0.14f, hgt * 0.38f, hgt * 0.09f);
