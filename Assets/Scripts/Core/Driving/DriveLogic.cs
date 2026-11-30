@@ -15,6 +15,8 @@ namespace TaxiKmer.Core.Driving
         public bool Pause;
         /// <summary>Bouton de qualité graphique (passe au niveau suivant). Ignoré par la conduite.</summary>
         public bool Quality;
+        /// <summary>Bascule de la caméra (intérieur / extérieur). Ignoré par la conduite.</summary>
+        public bool View;
 
         public static DriveInput operator |(DriveInput a, DriveInput b) => new DriveInput
         {
@@ -26,6 +28,7 @@ namespace TaxiKmer.Core.Driving
             Action = a.Action || b.Action,
             Pause = a.Pause || b.Pause,
             Quality = a.Quality || b.Quality,
+            View = a.View || b.View,
         };
 
         public void Press(DriveControl control)
@@ -40,6 +43,7 @@ namespace TaxiKmer.Core.Driving
                 case DriveControl.Action: Action = true; break;
                 case DriveControl.Pause: Pause = true; break;
                 case DriveControl.Quality: Quality = true; break;
+                case DriveControl.View: View = true; break;
             }
         }
     }

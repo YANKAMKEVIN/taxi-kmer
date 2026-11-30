@@ -106,6 +106,38 @@ namespace TaxiKmer.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator Monde_ViewButton_PutsTheCameraBehindTheWheel()
+        {
+            PlayerPrefs.DeleteKey(ChaseCamera.PrefKey);
+            StreetView.TitleDone = true;
+            SceneManager.LoadScene("Monde");
+            yield return null;
+            yield return new WaitForSeconds(0.5f);
+            var cam = Object.FindFirstObjectByType<ChaseCamera>();
+            var taxi = Object.FindFirstObjectByType<TaxiCar>();
+            Assert.IsFalse(cam.Interior, "Vue extérieure par défaut");
+            BotInput.Press(TaxiKmer.Core.Ux.KeyAction.View);
+            yield return null;
+            yield return null;
+            BotInput.Clear();
+            Assert.IsTrue(cam.Interior, "Le bouton « vue » passe à l'intérieur");
+            var cockpit = taxi.GetComponent<CockpitView>();
+            Assert.IsNotNull(cockpit);
+            Assert.IsTrue(cockpit.Visible, "Habitacle affiché");
+            var local = taxi.transform.InverseTransformPoint(cam.transform.position);
+            Assert.Less(local.x, 0f, "Place du chauffeur, à gauche");
+            Assert.That(local.y, Is.InRange(0.9f, 1.4f), "À hauteur des yeux");
+            Assert.That(local.z, Is.InRange(-1f, 0.5f), "Dans l'habitacle");
+            BotInput.Press(TaxiKmer.Core.Ux.KeyAction.View);
+            yield return null;
+            yield return null;
+            BotInput.Clear();
+            Assert.IsFalse(cam.Interior, "Retour derrière le taxi");
+            Assert.IsFalse(cockpit.Visible);
+            PlayerPrefs.DeleteKey(ChaseCamera.PrefKey);
+        }
+
+        [UnityTest]
         public IEnumerator Monde_Station_SellsFuel()
         {
             SceneManager.LoadScene("Monde");

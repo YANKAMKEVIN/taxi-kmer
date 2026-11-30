@@ -86,6 +86,7 @@ namespace TaxiKmer.Driving
         private Canvas _hudCanvas;
         private TrafficView _trafficView;
         private QualityView _qualityView;
+        private CockpitView _cockpit;
         private TaxiSounds _sounds;
         private GameMenuView _menuView;
         private readonly GameSettings _settings = new GameSettings();
@@ -440,6 +441,8 @@ namespace TaxiKmer.Driving
             SyncStopMarkers(state.Along);
             AllocProbe.Mark("repères");
             UpdateHud();
+            if (_cockpit == null) _cockpit = taxi.GetComponent<CockpitView>();
+            if (_cockpit != null) _cockpit.Refresh(shift.Tank); // compteurs de la vue intérieure
             AllocProbe.Mark("HUD");
             _strip.Update(Street, state.Along, !Street.DayFinished);
             AllocProbe.Mark("frise");

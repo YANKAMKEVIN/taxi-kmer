@@ -47,6 +47,8 @@ namespace TaxiKmer.Driving
         public bool PauseTriggered { get; private set; }
         /// <summary>Le bouton de qualité vient d'être pressé (cette image seulement) ; lu par <see cref="QualityView"/>.</summary>
         public bool QualityTriggered { get; private set; }
+        /// <summary>Bouton « vue » (ou touche C) enfoncé cette image : la caméra passe à l'intérieur ou à l'extérieur.</summary>
+        public bool ViewTriggered { get; private set; }
         /// <summary>Texte du bouton de qualité (« Qualité : Moyen · 30 i/s »), posé par <see cref="QualityView"/>.</summary>
         public string QualityLabel { get; set; } = "Qualité";
         /// <summary>Calque d'interface où le jeu peut ajouter ses propres textes.</summary>
@@ -84,6 +86,8 @@ namespace TaxiKmer.Driving
             HornTriggered = input.Horn && !_previous.Horn;
             PauseTriggered = input.Pause && !_previous.Pause;
             QualityTriggered = input.Quality && !_previous.Quality;
+            ViewTriggered = input.View && !_previous.View;
+            if (ViewTriggered && !Locked && chaseCamera != null) chaseCamera.Interior = !chaseCamera.Interior;
             _previous = input;
             if (taxi != null)
             {
@@ -107,6 +111,7 @@ namespace TaxiKmer.Driving
                 Action = UiKit.KeyHeld(KeyAction.Action),
                 Pause = UiKit.KeyHeld(KeyAction.Pause), // aussi le bouton Retour d'Android
                 Quality = UiKit.KeyHeld(KeyAction.Quality),
+                View = UiKit.KeyHeld(KeyAction.View),
             };
         }
 
@@ -313,6 +318,7 @@ namespace TaxiKmer.Driving
                     DriveControl.Action => input.Action,
                     DriveControl.Pause => input.Pause,
                     DriveControl.Quality => input.Quality,
+                    DriveControl.View => input.View,
                     _ => false,
                 };
                 if (zone.control == DriveControl.Action)
@@ -327,7 +333,8 @@ namespace TaxiKmer.Driving
                 image.color = on ? Pressed : Highlighted(zone.control, Idle);
             }
 
-            _speed.enabled = !Locked;
+            // Vue intérieure : la vitesse est sur la planche de bord, pas besoin de la répéter à l'écran.
+            _speed.enabled = !Locked && (chaseCamera == null || !chaseCamera.Interior);
             if (taxi != null)
             {
                 var kmh = Mathf.RoundToInt(taxi.SpeedKmh);

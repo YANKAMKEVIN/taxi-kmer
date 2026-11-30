@@ -11,6 +11,26 @@ namespace TaxiKmer.Driving
     {
         public TaxiCar target;
 
+        public const string PrefKey = "taxikmer.vue";
+
+        /// <summary>Vue intérieure (à la place du chauffeur) au lieu de la vue derrière le taxi ; gardée d'une partie à l'autre.</summary>
+        public bool Interior
+        {
+            get => _interior;
+            set
+            {
+                if (_interior == value) return;
+                _interior = value;
+                PlayerPrefs.SetInt(PrefKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                Apply();
+            }
+        }
+
+        private bool _interior;
+        private Camera _camera;
+        private CockpitView _cockpit;
+
         private ChaseCameraLogic _logic;
         private ChaseCameraConfig _config;
         private float _heading;
@@ -24,8 +44,23 @@ namespace TaxiKmer.Driving
 
         private void Start()
         {
-            if (target != null) _heading = target.transform.eulerAngles.y;
+            _camera = GetComponent<Camera>();
+            if (target != null)
+            {
+                _heading = target.transform.eulerAngles.y;
+                _cockpit = target.GetComponent<CockpitView>();
+                if (_cockpit == null) _cockpit = target.gameObject.AddComponent<CockpitView>();
+            }
+            _interior = PlayerPrefs.GetInt(PrefKey, 0) == 1;
+            Apply();
             Snap();
+        }
+
+        private void Apply()
+        {
+            if (_cockpit != null) _cockpit.Visible = _interior;
+            // À l'intérieur, la planche de bord est à quelques centimètres : plan de coupe proche.
+            if (_camera != null) _camera.nearClipPlane = _interior ? 0.05f : 0.3f;
         }
 
         /// <summary>Glissement du doigt pendant cette image, en fractions de la largeur d'écran.</summary>
@@ -54,6 +89,18 @@ namespace TaxiKmer.Driving
 
         private void Place()
         {
+            if (_interior)
+            {
+                // Œil du chauffeur, regard vers l'avant ; le doigt tourne la tête (lacet) dans les limites de l'habitacle.
+                // La caméra est rattachée au taxi : placée chaque image d'après sa position, elle traînait d'une image
+                // et passait derrière le siège en roulant vite (vu le 30/11).
+                if (transform.parent != target.transform) transform.SetParent(target.transform, false);
+                var e = Core.World.CockpitBuilder.DriverEye;
+                transform.localPosition = new Vector3(e.X, e.Y, e.Z);
+                transform.localRotation = Quaternion.Euler(6f, Mathf.Clamp(_logic.YawOffsetDeg, -100f, 100f), 0f);
+                return;
+            }
+            if (transform.parent != null) transform.SetParent(null, true);
             var pivot = target.transform.position + Vector3.up * _config.lookHeight;
             var rot = Quaternion.Euler(_logic.PitchDeg, _heading + _logic.YawOffsetDeg, 0f);
             var dir = rot * Vector3.back;

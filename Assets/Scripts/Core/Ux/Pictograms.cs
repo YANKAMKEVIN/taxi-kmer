@@ -21,6 +21,7 @@ namespace TaxiKmer.Core.Ux
                 case DriveControl.Brake: return Draw(size, BrakePedal);
                 case DriveControl.Horn: return Draw(size, Horn);
                 case DriveControl.Pause: return Draw(size, PauseBars);
+                case DriveControl.View: return Draw(size, SteeringWheel);
                 default: return null;
             }
         }
@@ -37,6 +38,17 @@ namespace TaxiKmer.Core.Ux
             var shaft = Box(x, y, 0.12f, 0.40f, 0.56f, 0.60f, 0.03f);
             var head = Triangle(x, y, 0.50f, 0.18f, 0.90f, 0.50f, 0.50f, 0.82f);
             return Math.Max(shaft, head);
+        }
+
+        /// <summary>Volant (bouton « vue intérieure ») : jante, moyeu et trois branches.</summary>
+        private static float SteeringWheel(float x, float y)
+        {
+            float cx = 0.5f, cy = 0.5f;
+            var d = (float)Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            var rim = 0.06f - Math.Abs(d - 0.34f);
+            var hub = 0.1f - d;
+            var spokes = Math.Max(Box(x, y, 0.18f, 0.46f, 0.82f, 0.54f, 0.02f), Box(x, y, 0.46f, 0.18f, 0.54f, 0.5f, 0.02f));
+            return Math.Max(Math.Max(rim, hub), spokes);
         }
 
         /// <summary>Pédale d'accélérateur : haute et étroite, trois rainures.</summary>
