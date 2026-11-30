@@ -82,6 +82,8 @@ namespace TaxiKmer.Driving
         private CabinPlanView _cabinView;
         private ShiftGaugesView _gauges;
         private GameMenu _menu;
+        private Canvas _hudCanvas;
+        private TrafficView _trafficView;
         private TaxiSounds _sounds;
         private GameMenuView _menuView;
         private readonly GameSettings _settings = new GameSettings();
@@ -185,7 +187,7 @@ namespace TaxiKmer.Driving
             Street.Reputation = Core.Save.SaveSnapshot.LoadReputation(Save.Data, Load("Data/reputation", new Core.Career.ReputationConfig()));
             Street.SpawnRateScale = Today.ClientsFactor;
             ApplyTrafficScale();
-            var trafficView = gameObject.AddComponent<TrafficView>();
+            var trafficView = _trafficView = gameObject.AddComponent<TrafficView>();
             trafficView.baseMaterial = personMaterial;
             trafficView.City = City;
             // Le taxi du joueur prend les mêmes détails que ceux de Yaoundé (plaques, baguette, pastille).
@@ -301,8 +303,10 @@ namespace TaxiKmer.Driving
 
         private void Update()
         {
+            AllocProbe.BeginFrame();
             var dt = Time.deltaTime;
             var shift = Street.Shift;
+            Core.World.SceneClock.Minute = shift.Clock.GameMinutesExact; // lumière du jour (rendu)
 
             // Menu d'abord : la touche qui ouvre la pause ne doit pas la refermer dans la même image.
             // Le bilan passe devant tout (l'écran titre ne reste pas affiché par-dessus).
@@ -311,16 +315,23 @@ namespace TaxiKmer.Driving
                 _police != null ? _police.Police.Papers.Summary(_police.Police.Day) : "", pending), pending);
             if (controls.PauseTriggered && !Street.DayFinished && _menu.Pause()) SetTimeStopped(true);
             controls.Locked = _menu.Frozen || _summaryView != null || (_police != null && _police.Active);
+            // Écran titre (et ses réglages) : le jeu reste visible derrière, mais pas le HUD de conduite par-dessus.
+            var onTitle = _menu.Screen == MenuScreen.Title || (_menu.Screen == MenuScreen.Settings && !_menu.TimeStopped);
+            if (_hudCanvas == null) _hudCanvas = controls.Overlay.GetComponentInParent<Canvas>();
+            if (_hudCanvas != null && _hudCanvas.enabled == onTitle) _hudCanvas.enabled = !onTitle;
 
             if (!Street.DayFinished && !_menu.Frozen)
             {
                 shift.Clock.Advance(dt);
                 shift.Drive(Mathf.Abs(taxi.SpeedKmh) / 3.6f * dt);
             }
+            AllocProbe.Mark("menu");
             UpdateFuel(shift.Tank);
 
             var state = TaxiState();
+            AllocProbe.Mark("carburant, position");
             Street.Update(dt, state);
+            AllocProbe.Mark("Street.Update");
             ApplyTrafficScale();
             if (!_cityPopulated)
             {
@@ -343,7 +354,9 @@ namespace TaxiKmer.Driving
                 }
                 City.Populate(Hour, PlayerState());
             }
+            AllocProbe.Mark("début de journée");
             City.Update(dt, Hour, PlayerState());
+            AllocProbe.Mark("City.Update");
             foreach (var lost in Street.Lost) OnClientLost(lost);
             if (_paperNewsAt >= 0f && Time.time >= _paperNewsAt)
             {
@@ -357,6 +370,7 @@ namespace TaxiKmer.Driving
                 OnHonk(state);
             }
             if (Street.DryTankLeft > 0) Toast(FuelGauge.PassengersLeftMessage(Street.DryTankLeft), 6f);
+            AllocProbe.Mark("klaxon, nouvelles");
             if (_police != null)
             {
                 var policeDone = _police.Update(Street, state, !_menu.Frozen && _summaryView == null);
@@ -364,6 +378,7 @@ namespace TaxiKmer.Driving
                 if (_police.Active && !_policeWasActive) _talk?.Say(Core.Talk.TalkTriggers.Control, TalkView.AnyPassenger(Street));
                 _policeWasActive = _police.Active;
             }
+            AllocProbe.Mark("police");
             if (_road != null)
             {
                 var roadSays = _road.Update(Street, state, !_menu.Frozen && _summaryView == null);
@@ -372,17 +387,20 @@ namespace TaxiKmer.Driving
                 if (_road.IncidentStarted) _talk?.Say(Core.Talk.TalkTriggers.Breakdown, TalkView.AnyPassenger(Street));
                 Street.SpawnRateScale = Today.ClientsFactor * _road.Road.Weather.ClientsFactor(shift.Clock.GameMinutes);
             }
+            AllocProbe.Mark("route");
             if (_radio != null) UpdateRadioNews();
             if (_talk != null)
             {
                 var said = _talk.Update(dt, Street, state, !_menu.Frozen && _summaryView == null);
                 if (said.Length > 0) Toast(said, 5f);
             }
+            AllocProbe.Mark("dialogues");
             UpdateDryTank(state);
             // La radio se tait en pause et au bilan ; elle baisse quand un passager parle (jalon 5).
             _radio?.Update(dt, !Street.DayFinished && !_menu.Frozen && _summaryView == null, _talk != null && _talk.Speaking);
             _ambience?.Update(dt, Street, state.Along, taxi.transform.position, City.Traffic.Vehicles, Today.Market,
                 _talk != null && _talk.Speaking, !_menu.Frozen && _summaryView == null);
+            AllocProbe.Mark("radio, ambiance");
             var action = Street.AvailableAction(state);
             if (controls.ActionTriggered && action.Kind != StreetActionKind.None) OnAction(state);
             action = Street.AvailableAction(state);
@@ -408,13 +426,20 @@ namespace TaxiKmer.Driving
                 Toast("Fin de la journée : dépose tes passagers, ou arrête-toi pour terminer", 8f);
             }
             if (Street.DayFinished) ShowSummary();
+            AllocProbe.Mark("action, bilan");
             UpdateTutorial(dt, state);
+            AllocProbe.Mark("tutoriel");
 
             SyncPeople();
+            AllocProbe.Mark("silhouettes");
             SyncStopMarkers(state.Along);
+            AllocProbe.Mark("repères");
             UpdateHud();
+            AllocProbe.Mark("HUD");
             _strip.Update(Street, state.Along, !Street.DayFinished);
+            AllocProbe.Mark("frise");
             _cabinView.Update(Street.Shift.Cabin, !Street.DayFinished);
+            AllocProbe.Mark("places");
         }
 
         /// <summary>
@@ -509,7 +534,8 @@ namespace TaxiKmer.Driving
             var h = Screen.height;
             _tutorialText.text = _tutorial.Instruction;
             _tutorialText.fontSize = Mathf.RoundToInt(h * 0.04f);
-            var w = Mathf.Min(Screen.width * 0.6f, h * 1.1f);
+            // Entre le plan des places (gauche) et la colonne du klaxon et de la radio (droite).
+            var w = Mathf.Max(h * 0.6f, Mathf.Min(h * 1.1f, Screen.width - h * 1.12f));
             var r = _tutorialPanel.rectTransform;
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
             r.anchoredPosition = new Vector2(0f, -h * 0.30f);
@@ -828,12 +854,38 @@ namespace TaxiKmer.Driving
         /// <summary>L'écran de bilan (null tant que la journée n'est pas terminée).</summary>
         public DaySummaryView SummaryView => _summaryView;
 
+        /// <summary>Choix qui attendent le joueur (police, accrochage, marchandage, refus de payer, panne…), pour les tests et le pilote automatique.</summary>
+        public PendingChoices Pending => CurrentPendingChoices();
+        /// <summary>Systèmes affichés (null s'ils sont coupés dans leurs données).</summary>
+        public PoliceView PoliceView => _police;
+        public RoadView RoadView => _road;
+        public TalkView TalkView => _talk;
+        public RadioView RadioView => _radio;
+        /// <summary>Longueur de l'itinéraire (m).</summary>
+        public float RouteLength => _cum[_cum.Length - 1];
+        /// <summary>Le menu (titre, pause, réglages) gèle le jeu.</summary>
+        public bool MenuFrozen => _menu != null && _menu.Frozen;
+
         // ---------- Silhouettes ----------
+
+        private readonly HashSet<RoadsideClient> _syncSeen = new HashSet<RoadsideClient>();
+        private readonly List<RoadsideClient> _syncGone = new List<RoadsideClient>();
+        private readonly List<RoadsideClient> _syncCalling = new List<RoadsideClient>();
+        private readonly List<string> _messageBuffer = new List<string>();
+        private System.Comparison<RoadsideClient> _byDistance;
+        private Vector3 _sortFrom;
+
+        private int CompareByDistance(RoadsideClient a, RoadsideClient b) =>
+            (_people[a].Root.transform.position - _sortFrom).sqrMagnitude.CompareTo((_people[b].Root.transform.position - _sortFrom).sqrMagnitude);
 
         private void SyncPeople()
         {
-            var seen = new HashSet<RoadsideClient>(Street.Waiting);
-            var gone = new List<RoadsideClient>();
+            // Ensembles réutilisés d'une image à l'autre (pas d'allocation par image).
+            var seen = _syncSeen;
+            seen.Clear();
+            foreach (var c in Street.Waiting) seen.Add(c);
+            var gone = _syncGone;
+            gone.Clear();
             foreach (var kv in _people)
                 if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
             foreach (var c in gone)
@@ -842,7 +894,8 @@ namespace TaxiKmer.Driving
                 _people.Remove(c);
             }
 
-            var calling = new List<RoadsideClient>();
+            var calling = _syncCalling;
+            calling.Clear();
             foreach (var c in Street.Waiting)
             {
                 if (!_people.TryGetValue(c, out var person)) _people[c] = person = MakePerson(c);
@@ -857,8 +910,8 @@ namespace TaxiKmer.Driving
             }
             // Le plus proche d'abord : sa bulle reste à sa place, les suivantes montent si elles la chevauchent.
             var taxiPos = taxi.transform.position;
-            calling.Sort((a, b) => (_people[a].Root.transform.position - taxiPos).sqrMagnitude
-                .CompareTo((_people[b].Root.transform.position - taxiPos).sqrMagnitude));
+            _sortFrom = taxiPos;
+            calling.Sort(_byDistance ??= CompareByDistance);
             _placed.Clear();
             for (var i = 0; i < calling.Count; i++)
             {
@@ -877,15 +930,9 @@ namespace TaxiKmer.Driving
             root.transform.SetParent(transform, false);
             root.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(new Vector3(place.FaceX, 0f, place.FaceZ), Vector3.up));
 
-            var width = c.Client.Corpulence switch
-            {
-                Core.Rides.Corpulence.Mince => 0.42f,
-                Core.Rides.Corpulence.Costaud => 0.78f,
-                _ => 0.56f,
-            };
-            var shirt = Shirts[(c.Client.Id.GetHashCode() & 0x7fffffff) % Shirts.Length];
-            Part(root.transform, PrimitiveType.Capsule, new Vector3(0f, 0.8f, 0f), new Vector3(width, 0.8f, width * 0.75f), shirt);
-            Part(root.transform, PrimitiveType.Sphere, new Vector3(0f, 1.78f, 0f), Vector3.one * 0.26f, new Color(0.35f, 0.22f, 0.14f));
+            var look = c.Client.Id.GetHashCode() & 0x7fffffff;
+            var shirt = Shirts[look % Shirts.Length];
+            PeopleMeshes.Dress(PeopleMeshes.Build(root.transform, "Silhouette"), Corpulence(c.Client.Corpulence), look, shirt, _trafficView.Paint);
             // Client accepté : anneau jaune qui pulse au sol sous lui, et zone d'arrêt dessinée sur la voie devant lui
             // (le taxi s'y arrête pour le faire monter ; local +z = vers la route).
             var mark = new GameObject("Client accepté");
@@ -911,11 +958,12 @@ namespace TaxiKmer.Driving
             var t = taxi.transform;
             var go = new GameObject("Client déposé");
             go.transform.SetPositionAndRotation(t.position + t.right * 2.5f, Quaternion.LookRotation(t.right, Vector3.up));
-            var shirt = Shirts[(c.Id.GetHashCode() & 0x7fffffff) % Shirts.Length];
-            Part(go.transform, PrimitiveType.Capsule, new Vector3(0f, 0.8f, 0f), new Vector3(0.56f, 0.8f, 0.42f), shirt);
-            Part(go.transform, PrimitiveType.Sphere, new Vector3(0f, 1.78f, 0f), Vector3.one * 0.26f, new Color(0.35f, 0.22f, 0.14f));
+            var look = c.Id.GetHashCode() & 0x7fffffff;
+            PeopleMeshes.Dress(PeopleMeshes.Build(go.transform, "Silhouette"), Corpulence(c.Corpulence), look, Shirts[look % Shirts.Length], _trafficView.Paint);
             Destroy(go, 5f);
         }
+
+        private static int Corpulence(Core.Rides.Corpulence c) => c == Core.Rides.Corpulence.Mince ? 0 : c == Core.Rides.Corpulence.Costaud ? 2 : 1;
 
         private GameObject Part(Transform parent, PrimitiveType type, Vector3 pos, Vector3 scale, Color color)
         {
@@ -1127,7 +1175,9 @@ namespace TaxiKmer.Driving
             _endReminder.rectTransform.sizeDelta = new Vector2(Mathf.Max(h * 0.4f, Screen.width - h * 1.2f), h * 0.1f);
 
             // Messages empilés sur deux lignes (le plus récent en haut), sous la consigne du tutoriel si elle est affichée.
-            var lines = Street.DayFinished ? new List<string>() : new List<string>(_messages.Visible(Time.time));
+            var lines = _messageBuffer;
+            if (Street.DayFinished) lines.Clear();
+            else _messages.CopyVisible(Time.time, lines);
             var top = _tutorialPanel.gameObject.activeSelf ? h * 0.42f : h * 0.30f;
             for (var i = 0; i < _messageLines.Length; i++)
             {
@@ -1135,10 +1185,16 @@ namespace TaxiKmer.Driving
                 line.enabled = i < lines.Count;
                 if (!line.enabled) continue;
                 line.text = lines[i];
+                // Entre le plan des places (gauche) et le klaxon (droite) ; un message long rapetisse au lieu de déborder
+                // de l'écran (vu le 27/11 : le message d'accrochage sortait des deux côtés).
                 line.fontSize = Mathf.RoundToInt(h * (i == 0 ? 0.045f : 0.036f));
+                line.horizontalOverflow = HorizontalWrapMode.Wrap;
+                line.resizeTextForBestFit = true;
+                line.resizeTextMaxSize = line.fontSize;
+                line.resizeTextMinSize = Mathf.RoundToInt(h * 0.022f);
                 line.color = i == 0 ? Color.white : new Color(1f, 1f, 1f, 0.75f);
-                line.rectTransform.anchoredPosition = new Vector2(0f, -(top + i * h * 0.06f));
-                line.rectTransform.sizeDelta = new Vector2(h * 1.4f, h * 0.06f);
+                line.rectTransform.anchoredPosition = new Vector2(0f, -(top + i * h * 0.07f));
+                line.rectTransform.sizeDelta = new Vector2(Mathf.Min(h * 1.4f, Screen.width - h * 0.62f), h * 0.07f);
             }
         }
 

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Taxi Kmer · HUD B épuré</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--y:#FFC93C;--ink:#14110F;--glass:rgba(20,17,15,.55);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1560px;height:720px;overflow:hidden;font-family:Inter,sans-serif;color:#fff;background:#000 url(fond.png) center/cover}
+.pill{position:absolute;background:var(--glass);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:22px}
+/* haut gauche : heure, recette, versement */
+.status{left:28px;top:24px;padding:14px 20px;display:flex;gap:22px;align-items:center}
+.time{font-size:30px;font-weight:800;letter-spacing:-.5px}
+.money{font-size:30px;font-weight:800;color:var(--y)}
+.sub{font-size:13px;opacity:.75;font-weight:600;margin-top:2px}
+.bar{width:170px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:75%;background:var(--y)}
+/* haut centre : prochain arrêt */
+.next{left:50%;transform:translateX(-50%);top:24px;padding:12px 22px;display:flex;align-items:center;gap:14px}
+.dot{width:12px;height:12px;border-radius:50%;background:#7CD992;box-shadow:0 0 10px #7CD992}
+.next b{font-size:20px}.next span{font-size:14px;opacity:.75}
+/* haut droite : places + radio */
+.seats{right:28px;top:24px;padding:12px 16px;display:grid;grid-template-columns:repeat(3,34px);gap:8px}
+.seat{width:34px;height:34px;border-radius:10px;border:2px solid rgba(255,255,255,.35)}
+.seat.on{background:var(--y);border-color:var(--y)}
+.seat.drv{border-style:dashed;opacity:.5}
+.radio{right:28px;top:118px;padding:10px 16px;font-size:14px;font-weight:600}
+.radio small{display:block;opacity:.65;font-weight:500}
+/* vitesse */
+.speed{position:absolute;left:50%;transform:translateX(-50%);bottom:30px;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.speed b{font-size:58px;font-weight:800;line-height:1}.speed span{font-size:15px;opacity:.8;font-weight:700}
+/* commandes : cercles discrets */
+.btn{position:absolute;border-radius:50%;background:rgba(20,17,15,.35);border:2px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center}
+.btn svg{width:46%;height:46%;fill:#fff;opacity:.9}
+.l{left:36px;bottom:40px;width:120px;height:120px}.r{left:176px;bottom:40px;width:120px;height:120px}
+.brake{right:190px;bottom:40px;width:110px;height:110px}.gas{right:40px;bottom:60px;width:136px;height:136px;background:rgba(255,201,60,.28);border-color:var(--y)}
+.horn{right:56px;bottom:226px;width:84px;height:84px}
+.action{position:absolute;right:220px;bottom:190px;padding:18px 28px;border-radius:40px;background:var(--y);color:var(--ink);font-weight:800;font-size:22px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.bubble{position:absolute;left:50%;transform:translateX(-50%);top:120px;max-width:620px;padding:14px 22px;border-radius:18px;background:rgba(255,255,255,.92);color:var(--ink);font-size:19px;font-weight:600}
+.bubble em{font-style:normal;font-size:13px;color:#8a6d1c;display:block;font-weight:700;margin-bottom:2px}
+.tag{position:absolute;left:24px;bottom:8px;font-size:12px;opacity:.6}
+</style></head><body>
+<div class="pill status"><div><div class="time">09:26</div><div class="sub">Lundi · jour 1</div></div>
+<div><div class="money">4 500 FCFA</div><div class="sub">Versement 4 500 / 6 000</div><div class="bar"><i></i></div></div></div>
+<div class="pill next"><div class="dot"></div><div><b>Emana</b> <span>· 1 passager · 650 m</span></div></div>
+<div class="pill seats"><div class="seat drv"></div><div class="seat on"></div><div class="seat"></div><div class="seat on"></div><div class="seat"></div><div class="seat"></div></div>
+<div class="pill radio">♪ Radio Ndamba · 98,7<small>Le sport du quartier</small></div>
+<div class="bubble"><em>Passagère · avant</em>Le bailleur veut encore augmenter le loyer…</div>
+<div class="speed"><b>29</b><br><span>KM/H</span></div>
+<div class="btn l"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8V4z"/></svg></div>
+<div class="btn r"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8V4z"/></svg></div>
+<div class="btn brake"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="8" rx="2"/></svg></div>
+<div class="btn gas"><svg viewBox="0 0 24 24"><path d="M12 3 5 13h4v8h6v-8h4z"/></svg></div>
+<div class="btn horn"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#fff" stroke-width="1.6" fill-rule="evenodd"/></svg></div>
+<div class="action">Faire descendre</div>
+<div class="tag">B · Épuré</div>
+</body></html>

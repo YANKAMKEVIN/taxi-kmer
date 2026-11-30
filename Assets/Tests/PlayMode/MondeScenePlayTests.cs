@@ -23,6 +23,10 @@ namespace TaxiKmer.PlayModeTests
             // Les tests n'écrivent jamais dans la vraie sauvegarde de l'éditeur.
             _saveDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "taxikmer-tests-" + System.Guid.NewGuid());
             SaveService.DirectoryForTests = _saveDir;
+            // Écran titre à chaque test : le jeu y est figé, le temps ne court pas pendant les attentes. Sans cela, la valeur
+            // laissée par le test précédent (« Jour suivant ») faisait courir la journée et rendait la course complète
+            // instable (le passager posé à la main repartait).
+            StreetView.TitleDone = false;
         }
 
         [TearDown]
@@ -30,6 +34,7 @@ namespace TaxiKmer.PlayModeTests
         {
             SaveService.DirectoryForTests = null;
             SaveService.ConfigForTests = null;
+            StreetView.TitleDone = false;
             if (System.IO.Directory.Exists(_saveDir)) System.IO.Directory.Delete(_saveDir, true);
         }
 
@@ -69,16 +74,31 @@ namespace TaxiKmer.PlayModeTests
             // On « téléporte » le taxi à la destination et on vérifie que la vue suit (repère, bouton contextuel).
             var dest = street.FindStop(client.Client.DestinationStopId);
             taxi.PlaceOnRoute(dest.distanceAlongRouteMeters);
-            yield return new WaitForSeconds(1.5f);
             var controls = Object.FindFirstObjectByType<DriverControls>();
-            Assert.IsTrue(controls.ActionVisible, "Bouton « Faire descendre » affiché à la destination");
+            // Le taxi se pose sur ses roues avant d'être « arrêté » ; au premier lancement (shaders à compiler),
+            // les images sont lentes : on attend la condition (15 s réelles au plus) plutôt qu'une durée fixe.
+            for (var until = Time.realtimeSinceStartup + 15f; !controls.ActionVisible && Time.realtimeSinceStartup < until;) yield return null;
+            var seen = view.TaxiOnRouteNow();
+            Assert.IsTrue(controls.ActionVisible, "Bouton « Faire descendre » affiché à la destination ; " +
+                $"action {street.AvailableAction(seen).Kind}, {seen.SpeedKmh:0.0} km/h, écart {seen.Lateral:0.0} m, à {seen.Along:0}/{dest.distanceAlongRouteMeters:0} m, " +
+                $"passagers {street.Shift.Cabin.PassengerCount}, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
             StringAssert.StartsWith("Faire descendre", controls.ActionLabel);
             var marker = GameObject.Find("Repère " + dest.name);
             Assert.IsNotNull(marker, "Repère de destination visible");
 
             var paid = street.Perform(new TaxiOnRoute { Along = dest.distanceAlongRouteMeters, Direction = 1, Lateral = 2f });
-            Assert.AreEqual(client.Client.ProposedFare, paid.Paid);
-            Assert.AreEqual(client.Client.ProposedFare, street.Shift.Ledger.Revenue);
+            Assert.AreEqual(StreetActionKind.Drop, paid.Kind);
+            if (paid.Refusal != null)
+            {
+                // Le passager peut refuser de payer (jalon 5, tiré au hasard) : la course est alors en attente de la réponse.
+                Assert.AreEqual(0, paid.Paid, "Refus de payer : rien encaissé");
+                Assert.IsNotNull(street.PendingRefusal);
+            }
+            else
+            {
+                Assert.AreEqual(client.Client.ProposedFare, paid.Paid);
+                Assert.AreEqual(client.Client.ProposedFare, street.Shift.Ledger.Revenue);
+            }
             yield return null;
         }
 
@@ -97,8 +117,8 @@ namespace TaxiKmer.PlayModeTests
             Assert.IsNotNull(GameObject.Find("Station " + station.name), "Station-service construite");
             tank.Set(5f);
             taxi.PlaceOnRoute(station.distanceAlongRouteMeters);
-            yield return new WaitForSeconds(1.5f);
             var controls = Object.FindFirstObjectByType<DriverControls>();
+            for (var until = Time.realtimeSinceStartup + 15f; !controls.ActionVisible && Time.realtimeSinceStartup < until;) yield return null;
             Assert.IsTrue(controls.ActionVisible, "Bouton de la station affiché");
             StringAssert.StartsWith("Carburant", controls.ActionLabel);
             var outcome = view.Street.Perform(new TaxiOnRoute { Along = station.distanceAlongRouteMeters, Direction = 1, Lateral = 2f });
