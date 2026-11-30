@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # À lancer une fois par Kevin sur son Mac (relançable ; installe aussi un chien de garde qui le réinscrit au besoin) : installe l'exécuteur GitHub Actions de taxi-kmer (étiquette « unity »), qui
 # démarre tout seul avec la session. Il fait tourner .github/workflows/unity.yml (tests Unity, parcours, APK).
-# Prérequis : gh connecté (gh auth status), Unity 6000.3.28f1 installé et activé dans Unity Hub.
+# --watchdog-only : installe seulement le chien de garde. Prérequis : gh connecté (gh auth status), Unity 6000.3.28f1 installé et activé dans Unity Hub.
 set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)" # avant le cd vers l'exécuteur (le chien de garde est à côté de ce script)
 REPO=YANKAMKEVIN/taxi-kmer
 DIR="$HOME/actions-runner-taxi-kmer"
 VERSION=$(gh api repos/actions/runner/releases/latest --jq .tag_name | sed 's/^v//')
 ARCH=$( [[ $(uname -m) == arm64 ]] && echo arm64 || echo x64 )
 mkdir -p "$DIR" && cd "$DIR"
+if [[ "${1:-}" != "--watchdog-only" ]]; then
 if [[ ! -f ./config.sh ]]; then
   echo "Téléchargement de l'exécuteur GitHub $VERSION ($ARCH)…"
   curl -fsSL -o runner.tar.gz "https://github.com/actions/runner/releases/download/v$VERSION/actions-runner-osx-$ARCH-$VERSION.tar.gz"
@@ -24,9 +26,10 @@ TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" --jq .to
   --name "mac-de-kevin" --labels unity --work _work
 ./svc.sh install
 ./svc.sh start
+fi
 # Chien de garde (une fois) : réinscrit l'exécuteur si GitHub l'oublie pendant que le Mac dort.
 if [[ "${1:-}" != "--no-watchdog" ]]; then
-  WATCH="$(cd "$(dirname "$0")" && pwd)/runner_watchdog.sh"
+  WATCH="$HERE/runner_watchdog.sh"
   PLIST="$HOME/Library/LaunchAgents/com.taxikmer.runner-watchdog.plist"
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
