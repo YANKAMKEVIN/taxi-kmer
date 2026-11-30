@@ -161,7 +161,7 @@ namespace TaxiKmer.Core.Tests
         public void Default_EachZoneCenter_MapsToItsControl()
         {
             var layout = ControlLayout.Default();
-            Assert.AreEqual(8, layout.zones.Length, "Six commandes de conduite, la pause et la qualité.");
+            Assert.AreEqual(7, layout.zones.Length, "Six commandes de conduite et la pause (qualité : dans les réglages).");
             foreach (var z in layout.zones)
             {
                 var (x, y) = Center(z);
@@ -170,16 +170,19 @@ namespace TaxiKmer.Core.Tests
         }
 
         [Test]
-        public void Default_ArrowsLeft_PedalsRight_HornTopRight()
+        public void Default_ArrowsLeft_PedalsRight_HornAndActionAbove()
         {
+            // Interface B « épurée » (30/11) : y compté depuis le bas de l'écran.
             var layout = ControlLayout.Default();
-            Assert.AreEqual(DriveControl.SteerLeft, layout.ControlAt(0.15f * H, 0.2f * H, W, H));
-            Assert.AreEqual(DriveControl.Accelerate, layout.ControlAt(W - 0.1f * H, 0.3f * H, W, H));
-            Assert.AreEqual(DriveControl.Horn, layout.ControlAt(W - 0.1f * H, H - 0.15f * H, W, H));
+            Assert.AreEqual(DriveControl.SteerLeft, layout.ControlAt(0.13f * H, 0.14f * H, W, H));
+            Assert.AreEqual(DriveControl.SteerRight, layout.ControlAt(0.33f * H, 0.14f * H, W, H));
+            Assert.AreEqual(DriveControl.Accelerate, layout.ControlAt(W - 0.15f * H, 0.18f * H, W, H));
+            Assert.AreEqual(DriveControl.Brake, layout.ControlAt(W - 0.35f * H, 0.13f * H, W, H));
+            Assert.AreEqual(DriveControl.Horn, layout.ControlAt(W - 0.15f * H, 0.37f * H, W, H), "Klaxon au-dessus de l'accélérateur");
             Assert.AreEqual(DriveControl.None, layout.ControlAt(W / 2f, H / 2f, W, H), "Le centre sert à tourner la caméra.");
-            Assert.AreEqual(DriveControl.Action, layout.ControlAt(W / 2f, H * 0.85f, W, H), "Bouton contextuel en haut au centre.");
-            Assert.AreEqual(DriveControl.None, layout.ControlAt(W / 2f, H * 0.85f, W, H, actionVisible: false), "Caché : on peut y glisser pour la caméra.");
-            Assert.AreEqual(DriveControl.Quality, layout.ControlAt(0.2f * H, H - 0.59f * H, W, H), "Qualité à gauche, entre le plan des places et les flèches.");
+            Assert.AreEqual(DriveControl.Action, layout.ControlAt(W - 0.45f * H, 0.31f * H, W, H), "Bouton contextuel au-dessus des pédales.");
+            Assert.AreEqual(DriveControl.None, layout.ControlAt(W - 0.45f * H, 0.31f * H, W, H, actionVisible: false), "Caché : on peut y glisser pour la caméra.");
+            Assert.AreEqual(DriveControl.Pause, layout.ControlAt(W - 0.33f * H, H - 0.08f * H, W, H));
         }
 
         [Test]

@@ -58,10 +58,12 @@ namespace TaxiKmer.Driving
         /// <summary>Commande mise en avant (tutoriel) : son bouton pulse en jaune. None : aucune.</summary>
         public DriveControl Highlight { get; set; }
 
-        private static readonly Color Idle = new Color(0f, 0f, 0f, 0.28f);
-        private static readonly Color OutlineColor = new Color(1f, 1f, 1f, 0.45f);
-        private static readonly Color Pressed = new Color(1f, 0.82f, 0.1f, 0.55f);
-        private static readonly Color ActionColor = new Color(0.1f, 0.45f, 0.2f, 0.75f);
+        // Direction B « épurée » (UiTheme) : boutons ronds sombres et translucides, accélérateur teinté de jaune,
+        // bouton contextuel en pastille jaune pleine au texte sombre.
+        private static readonly Color Idle = UiTheme.ButtonIdle;
+        private static readonly Color OutlineColor = UiTheme.ButtonEdge;
+        private static readonly Color Pressed = UiTheme.ButtonPressed;
+        private static readonly Color ActionColor = UiTheme.Yellow;
         private static readonly Color HighlightColor = new Color(1f, 0.82f, 0.1f, 0.75f);
 
         private void Awake()
@@ -162,7 +164,7 @@ namespace TaxiKmer.Driving
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 10;
             _canvas = (RectTransform)canvasGo.transform;
-            var font = Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var font = Font = UiTheme.Font;
 
             foreach (var zone in _layout.zones)
             {
@@ -173,11 +175,18 @@ namespace TaxiKmer.Driving
                 var img = go.GetComponent<Image>();
                 img.color = Idle;
                 img.raycastTarget = false;
-                img.sprite = UiKit.Rounded;
-                img.type = Image.Type.Sliced;
-                // Contour clair : le bouton reste visible sur une route claire.
-                var outline = UiKit.NewImage(rect, "Contour", OutlineColor, UiKit.Frame);
-                UiKit.Fill(outline.rectTransform);
+                // Rond pour les commandes de conduite, pastille arrondie pour le bouton contextuel.
+                var round = zone.control != DriveControl.Action;
+                img.sprite = round ? UiKit.DiscLarge : UiKit.Rounded;
+                img.type = round ? Image.Type.Simple : Image.Type.Sliced;
+                if (!round) img.pixelsPerUnitMultiplier = 0.5f; // coins plus ronds : pastille
+                // Contour clair : le bouton reste visible sur une route claire (pas sur la pastille pleine).
+                if (round)
+                {
+                    var outline = UiKit.NewImage(rect, "Contour", OutlineColor, UiKit.RingLarge);
+                    outline.type = Image.Type.Simple;
+                    UiKit.Fill(outline.rectTransform);
+                }
 
                 // Pictogramme dessiné par le code ; les pédales et le klaxon gardent un petit libellé dessous.
                 var mask = Pictograms.For(zone.control, 128);
@@ -189,21 +198,30 @@ namespace TaxiKmer.Driving
                     _icons[zone.control] = icon;
                 }
 
-                var label = NewText(rect, font, zone.label, TextAnchor.MiddleCenter);
+                var label = NewText(rect, zone.control == DriveControl.Action ? UiTheme.Bold : font, zone.label, TextAnchor.MiddleCenter);
+                if (zone.control == DriveControl.Action)
+                {
+                    label.color = UiTheme.Ink;
+                    Destroy(label.GetComponent<Shadow>());
+                }
                 var lr = (RectTransform)label.transform;
                 lr.anchorMin = Vector2.zero;
                 lr.anchorMax = Vector2.one;
                 lr.offsetMin = lr.offsetMax = Vector2.zero;
-                // Flèches et pause : le pictogramme suffit.
-                label.enabled = mask == null || zone.label.Length > 2;
+                // Les pictogrammes suffisent (style épuré) ; seul le bouton contextuel garde son texte.
+                label.enabled = mask == null;
                 _buttons.Add((zone, img, rect));
                 if (zone.control == DriveControl.Action) _actionLabel = label;
                 if (zone.control == DriveControl.Quality) _qualityLabel = label;
             }
 
-            _speed = NewText(_canvas, font, "", TextAnchor.UpperLeft);
+            // Vitesse en grand au centre, en bas (au-dessus du taxi), unité dessous.
+            _speed = NewText(_canvas, UiTheme.Bold, "", TextAnchor.LowerCenter);
+            _speed.supportRichText = true;
+            _speed.verticalOverflow = VerticalWrapMode.Overflow; // l'unité « KM/H » sous le chiffre
+            _speed.lineSpacing = 0.62f;
             var sr = (RectTransform)_speed.transform;
-            sr.anchorMin = sr.anchorMax = sr.pivot = new Vector2(0f, 1f);
+            sr.anchorMin = sr.anchorMax = sr.pivot = new Vector2(0.5f, 0f);
 
             // Voyant de marche arrière : pastille rouge « R » à droite du compteur.
             _reverseLight = UiKit.NewImage(_canvas, "Marche arrière", new Color(0.85f, 0.12f, 0.1f, 0.95f), UiKit.Rounded);
@@ -270,10 +288,14 @@ namespace TaxiKmer.Driving
                     }
                 }
                 var sr = (RectTransform)_speed.transform;
-                sr.anchoredPosition = new Vector2(size.y * 0.04f, -size.y * 0.04f);
-                sr.sizeDelta = new Vector2(size.y * 0.3f, size.y * 0.12f);
-                _speed.fontSize = Mathf.RoundToInt(size.y * 0.07f);
-                UiKit.PlaceTopLeft(_reverseLight.rectTransform, size.y * 0.34f, size.y * 0.045f, size.y * 0.075f, size.y * 0.075f);
+                sr.anchoredPosition = new Vector2(0f, size.y * 0.035f);
+                sr.sizeDelta = new Vector2(size.y * 0.4f, size.y * 0.13f);
+                _speed.fontSize = Mathf.RoundToInt(size.y * 0.08f);
+                _shownKmh = -1; // refaire le texte (taille de l'unité)
+                var rr = _reverseLight.rectTransform;
+                rr.anchorMin = rr.anchorMax = rr.pivot = new Vector2(0.5f, 0f);
+                rr.sizeDelta = new Vector2(size.y * 0.06f, size.y * 0.06f);
+                rr.anchoredPosition = new Vector2(size.y * 0.13f, size.y * 0.09f);
                 _reverseLight.GetComponentInChildren<Text>().fontSize = Mathf.RoundToInt(size.y * 0.055f);
             }
 
@@ -309,7 +331,11 @@ namespace TaxiKmer.Driving
             if (taxi != null)
             {
                 var kmh = Mathf.RoundToInt(taxi.SpeedKmh);
-                if (kmh != _shownKmh) { _shownKmh = kmh; _speed.text = kmh + " km/h"; } // texte refait seulement s'il change
+                if (kmh != _shownKmh)
+                {
+                    _shownKmh = kmh; // texte refait seulement s'il change
+                    _speed.text = $"{kmh}\n<size={Mathf.RoundToInt(Screen.height * 0.022f)}>KM/H</size>";
+                }
                 var reverse = taxi.Command.Gear == Gear.Reverse && !Locked;
                 _reverseLight.gameObject.SetActive(reverse);
                 if (reverse) _reverseLight.color = new Color(0.85f, 0.12f, 0.1f, 0.7f + 0.3f * UiKit.Pulse(8f));

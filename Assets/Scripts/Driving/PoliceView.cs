@@ -34,11 +34,11 @@ namespace TaxiKmer.Driving
         {
             _config = config;
             Police = new PoliceDay(config, papers ?? new PaperSet(config), new PoliceContacts(config), day, routeLength, startMinute, endMinute, new System.Random(seed));
-            _panel = UiKit.NewImage(overlay, "Contrôle de police", new Color(0.08f, 0.1f, 0.18f, 0.92f), UiKit.Rounded);
+            _panel = UiTheme.Panel(overlay, "Contrôle de police", strong: true); // interface B
             _text = UiKit.NewText(_panel.transform, font, TextAnchor.UpperCenter, Color.white);
             for (var i = 0; i < 5; i++)
             {
-                _buttons.Add(UiKit.NewButton(_panel.transform, font, "", new Color(0.2f, 0.3f, 0.5f, 0.95f), out var label));
+                _buttons.Add(UiKit.NewButton(_panel.transform, font, "", new Color(1f, 1f, 1f, 0.16f), out var label));
                 _labels.Add(label);
             }
             _panel.gameObject.SetActive(false);

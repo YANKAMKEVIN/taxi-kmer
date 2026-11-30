@@ -53,6 +53,9 @@ namespace TaxiKmer.Driving
         public static Sprite Disc => Cached("disque", () => ToSprite("UiDisque", Shapes.Disc(64), 64, 0f));
 
         public static Sprite Ring => Cached("anneau", () => ToSprite("UiAnneau", Shapes.Ring(64, 7f), 64, 0f));
+        /// <summary>Disque et anneau fin en 256 px, pour les grands boutons ronds (bords nets sur un écran de téléphone).</summary>
+        public static Sprite DiscLarge => Cached("disque-256", () => ToSprite("UiDisque256", Shapes.Disc(256), 256, 0f));
+        public static Sprite RingLarge => Cached("anneau-256", () => ToSprite("UiAnneau256", Shapes.Ring(256, 7f), 256, 0f));
 
         /// <summary>Sprite mis en cache sous un nom (formes dessinées une seule fois).</summary>
         public static Sprite Cached(string key, System.Func<Sprite> make)

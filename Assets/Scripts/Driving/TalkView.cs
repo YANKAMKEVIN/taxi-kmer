@@ -45,17 +45,20 @@ namespace TaxiKmer.Driving
             _config = config;
             Director = new DialogueDirector(config, new System.Random(seed));
             _detour = new DetourWatch(config.detourMeters);
-            _bubble = UiKit.NewImage(overlay, "Bulle de passager", new Color(0.05f, 0.05f, 0.08f, 0.85f), UiKit.Rounded);
-            _text = UiKit.NewText(_bubble.transform, font, TextAnchor.UpperCenter, Color.white);
+            // Interface B : la bulle est une carte blanche en haut au centre (sous la frise), texte sombre ; les réponses
+            // sont des pastilles sombres. Marchandage et refus de payer : fenêtre de verre fumé, oui en jaune.
+            _bubble = UiKit.NewImage(overlay, "Bulle de passager", new Color(1f, 1f, 1f, 0.93f), UiKit.Rounded);
+            _text = UiKit.NewText(_bubble.transform, UiTheme.Font, TextAnchor.UpperCenter, UiTheme.Ink);
             for (var i = 0; i < 3; i++)
             {
-                _replies.Add(UiKit.NewButton(_bubble.transform, font, "", new Color(0.2f, 0.35f, 0.55f, 0.95f), out var label));
+                _replies.Add(UiKit.NewButton(_bubble.transform, UiTheme.Font, "", UiTheme.Ink, out var label));
                 _replyLabels.Add(label);
             }
-            _dispute = UiKit.NewImage(overlay, "Dispute d'argent", new Color(0.1f, 0.08f, 0.05f, 0.92f), UiKit.Rounded);
-            _disputeText = UiKit.NewText(_dispute.transform, font, TextAnchor.UpperCenter, Color.white);
-            _yes = UiKit.NewButton(_dispute.transform, font, "", new Color(0.12f, 0.55f, 0.25f, 0.95f), out _yesText);
-            _no = UiKit.NewButton(_dispute.transform, font, "", new Color(0.55f, 0.2f, 0.15f, 0.95f), out _noText);
+            _dispute = UiTheme.Panel(overlay, "Dispute d'argent", strong: true);
+            _disputeText = UiKit.NewText(_dispute.transform, UiTheme.Font, TextAnchor.UpperCenter, Color.white);
+            _yes = UiKit.NewButton(_dispute.transform, UiTheme.Bold, "", UiTheme.Yellow, out _yesText);
+            _yesText.color = UiTheme.Ink;
+            _no = UiKit.NewButton(_dispute.transform, UiTheme.Font, "", new Color(1f, 1f, 1f, 0.14f), out _noText);
             _bubble.gameObject.SetActive(false);
             _dispute.gameObject.SetActive(false);
             _voice = taxi.AddComponent<AudioSource>();
@@ -120,7 +123,7 @@ namespace TaxiKmer.Driving
             _dispute.gameObject.SetActive(show);
             if (!show) { _haggleShown = null; _refusalShown = null; return ""; }
             var hgt = Screen.height;
-            UiKit.PlaceTopCenter(_dispute.rectTransform, hgt * 0.2f, hgt * 0.9f, hgt * 0.26f);
+            UiKit.PlaceTopCenter(_dispute.rectTransform, hgt * 0.47f, hgt * 0.9f, hgt * 0.24f); // sous les messages (ils restent lisibles)
             UiKit.PlaceTopCenter(_disputeText.rectTransform, hgt * 0.02f, hgt * 0.85f, hgt * 0.1f);
             _disputeText.fontSize = _yesText.fontSize = _noText.fontSize = Mathf.RoundToInt(hgt * 0.03f);
             UiKit.PlaceTopCenter(_yes.rectTransform, hgt * 0.14f, hgt * 0.38f, hgt * 0.09f);
@@ -158,27 +161,28 @@ namespace TaxiKmer.Driving
             _bubble.gameObject.SetActive(visible && b != null);
             if (!visible || b == null) return;
             var h = Screen.height;
-            // Entre les flèches (gauche) et les pédales (droite) : la bulle les recouvrait (vu le 27/11 au format du S24).
-            var w = Mathf.Clamp(Screen.width - h * 1.3f, h * 0.8f, h * 1.2f);
+            // En haut au centre, sous la frise (interface B) : la route et les commandes restent dégagées.
+            var open = b.RepliesOpen(_config.replySeconds);
+            var replies = b.Line.replies ?? new ReplyData[0];
+            var withReplies = open && replies.Length > 0;
+            var w = Mathf.Clamp(Screen.width - h * 1.1f, h * 0.8f, h * 1.1f);
             var r = _bubble.rectTransform;
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0f);
-            r.anchoredPosition = new Vector2(0f, h * 0.2f);
-            r.sizeDelta = new Vector2(w, h * 0.2f);
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
+            r.anchoredPosition = new Vector2(0f, -h * 0.165f);
+            r.sizeDelta = new Vector2(w, h * (withReplies ? 0.2f : 0.1f));
             _text.text = b.Text;
-            _text.fontSize = Mathf.RoundToInt(h * 0.032f);
+            _text.fontSize = Mathf.RoundToInt(h * 0.028f);
             _text.resizeTextForBestFit = true;
             _text.resizeTextMaxSize = _text.fontSize;
             _text.resizeTextMinSize = Mathf.RoundToInt(h * 0.022f);
-            UiKit.PlaceTopCenter(_text.rectTransform, h * 0.015f, w * 0.94f, h * 0.08f);
-            var open = b.RepliesOpen(_config.replySeconds);
-            var replies = b.Line.replies ?? new ReplyData[0];
+            UiKit.PlaceTopCenter(_text.rectTransform, h * 0.012f, w * 0.92f, h * 0.078f);
             for (var i = 0; i < _replies.Count; i++)
             {
                 var show = open && i < replies.Length;
                 _replies[i].gameObject.SetActive(show);
                 if (!show) continue;
                 _replyLabels[i].text = replies[i].text;
-                _replyLabels[i].fontSize = Mathf.RoundToInt(h * 0.026f);
+                _replyLabels[i].fontSize = Mathf.RoundToInt(h * 0.023f);
                 var bw = w * 0.31f;
                 UiKit.PlaceTopCenter(_replies[i].rectTransform, h * 0.1f, bw, h * 0.08f);
                 _replies[i].rectTransform.anchoredPosition = new Vector2((i - (replies.Length - 1) * 0.5f) * (bw + w * 0.02f), -h * 0.1f);

@@ -28,7 +28,7 @@ namespace TaxiKmer.Driving
         private readonly Stop[] _stops;
         private readonly float _length;
         private readonly RectTransform _root;
-        private readonly Image _line;
+        private readonly Image _line, _panel;
         private readonly Image _taxi;
         private readonly List<Image> _ticks = new List<Image>();
         private readonly List<Text> _labels = new List<Text>();
@@ -48,14 +48,14 @@ namespace TaxiKmer.Driving
             _root = (RectTransform)go.transform;
             UiKit.Fill(_root);
 
-            _line = UiKit.NewImage(_root, "Ligne", new Color(1f, 1f, 1f, 0.55f), UiKit.Rounded);
+            // Interface B : la frise est posée dans un panneau de verre fumé en haut au centre.
+            _panel = UiTheme.Panel(_root, "Panneau");
+            _line = UiKit.NewImage(_root, "Ligne", new Color(1f, 1f, 1f, 0.4f), UiKit.Rounded);
             for (var i = 0; i < stops.Length; i++)
             {
                 _ticks.Add(UiKit.NewImage(_root, "Lieu", StopPalette.For(i), UiKit.Disc));
-                var label = UiKit.NewText(_root, font, TextAnchor.LowerLeft, Color.white);
-                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var label = UiTheme.Label(_root, TextAnchor.LowerLeft, UiTheme.Muted);
                 label.text = StopNames.Strip(stops[i].name);
-                label.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.7f);
                 _labels.Add(label);
                 var pin = UiKit.NewImage(_root, "Passagers", StopPalette.For(i), UiKit.Disc);
                 var count = UiKit.NewText(pin.transform, font, TextAnchor.MiddleCenter, new Color(0.08f, 0.08f, 0.1f));
@@ -64,8 +64,7 @@ namespace TaxiKmer.Driving
                 _pins.Add(pin);
                 _pinCounts.Add(count);
             }
-            _taxi = UiKit.NewImage(_root, "Taxi", new Color(1f, 0.82f, 0.1f), UiKit.Rounded);
-            _taxi.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            _taxi = UiKit.NewImage(_root, "Taxi", UiTheme.Yellow, UiKit.Rounded);
         }
 
         public void Update(Street street, float taxiAlong, bool visible)
@@ -114,13 +113,17 @@ namespace TaxiKmer.Driving
             _laidOutFor = size;
             float h = size.y;
             _unit = h;
-            // Entre le compteur de vitesse (haut gauche) et le bouton pause, à gauche du klaxon (haut droite).
-            _x0 = h * 0.47f;
-            _width = Mathf.Max(h * 0.4f, size.x - h * 0.43f - _x0);
-            _lineY = h * 0.07f;
-            Place(_line, _x0 + _width / 2f, _lineY, _width, h * 0.008f);
+            // Entre le panneau de l'heure (gauche) et la pause (droite), dans un panneau de verre fumé.
+            var left = h * 0.6f;
+            var right = size.x - h * 0.42f;
+            var panelW = Mathf.Max(h * 0.5f, right - left);
+            UiKit.PlaceTopLeft(_panel.rectTransform, left, h * 0.035f, panelW, h * 0.11f);
+            _x0 = left + h * 0.04f;
+            _width = Mathf.Max(h * 0.4f, panelW - h * 0.08f);
+            _lineY = h * 0.1f;
+            Place(_line, _x0 + _width / 2f, _lineY, _width, h * 0.006f);
 
-            var fontPx = Mathf.RoundToInt(h * 0.024f);
+            var fontPx = Mathf.RoundToInt(h * 0.021f);
             var centers = new float[_stops.Length];
             var widths = new float[_stops.Length];
             for (var i = 0; i < _stops.Length; i++)
@@ -135,7 +138,7 @@ namespace TaxiKmer.Driving
             {
                 var row = placed[i].Row;
                 _labels[i].enabled = !placed[i].Hidden;
-                UiKit.PlaceTopLeft(_labels[i].rectTransform, _x0 + placed[i].Left, h * (0.006f + 0.026f * row), widths[i] + 2f, h * 0.03f);
+                UiKit.PlaceTopLeft(_labels[i].rectTransform, _x0 + placed[i].Left, h * (0.042f + 0.024f * row), widths[i] + 2f, h * 0.028f);
             }
         }
 

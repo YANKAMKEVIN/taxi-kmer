@@ -36,13 +36,16 @@ namespace TaxiKmer.Driving
         public RoadView(RectTransform overlay, Font font, RoadConfig config, float routeLength, float damage, int startMinute, int endMinute, int month, int seed)
         {
             Road = new RoadDay(config, routeLength, 20261121, damage, startMinute, endMinute, month, new System.Random(seed));
-            _spare = UiKit.NewButton(overlay, font, "", new Color(0.3f, 0.3f, 0.35f, 0.95f), out _spareText);
-            _mechanic = UiKit.NewButton(overlay, font, "", new Color(0.12f, 0.55f, 0.25f, 0.95f), out _mechanicText);
+            _spare = UiKit.NewButton(overlay, font, "", UiTheme.Yellow, out _spareText);
+            _spareText.color = UiTheme.Ink;
+            _mechanic = UiKit.NewButton(overlay, font, "", UiTheme.Yellow, out _mechanicText);
+            _mechanicText.color = UiTheme.Ink;
             _spare.gameObject.SetActive(false);
             _mechanic.gameObject.SetActive(false);
             Crash = new TrafficCrash(config, new System.Random(seed + 1));
-            _crashYes = UiKit.NewButton(overlay, font, "", new Color(0.12f, 0.55f, 0.25f, 0.95f), out _crashYesText);
-            _crashNo = UiKit.NewButton(overlay, font, "", new Color(0.7f, 0.2f, 0.15f, 0.95f), out _crashNoText);
+            _crashYes = UiKit.NewButton(overlay, font, "", UiTheme.Yellow, out _crashYesText);
+            _crashYesText.color = UiTheme.Ink;
+            _crashNo = UiKit.NewButton(overlay, font, "", UiTheme.GlassStrong, out _crashNoText);
             _crashYes.gameObject.SetActive(false);
             _crashNo.gameObject.SetActive(false);
         }
