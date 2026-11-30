@@ -1,5 +1,5 @@
 {
-    "_note": "Bas-côtés de l'itinéraire (planche d'ambiance v1, 27/11) : poteaux électriques en bois reliés par des fils, manguiers et palmiers, étals sous parasol autour des lieux à clients. Distances en mètres. Valeurs par défaut de Claude, à régler avec Kevin sur les captures.",
+    "_note": "Bas-côtés de l'itinéraire (planche d'ambiance v1, 27/11) : poteaux électriques en bois reliés par des fils, manguiers et palmiers, étals sous parasol autour des lieux à clients. Distances en mètres. Valeurs par défaut de Claude, à régler avec Kevin sur les captures. clutterPerStall / clutterSpacing : objets scannés (Poly Haven, CC0) autour des étals et le long de la route (30/11).",
     "singleOffset": 7.5,
     "dualOffset": 12,
     "poleSpacing": 38,
@@ -9,5 +9,7 @@
     "palmShare": 0.3,
     "stallsPerStop": 6,
     "stallRadius": 45,
-    "junctionClearance": 9
+    "junctionClearance": 9,
+    "clutterPerStall": 3,
+    "clutterSpacing": 45
 }

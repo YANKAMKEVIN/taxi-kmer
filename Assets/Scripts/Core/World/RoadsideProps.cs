@@ -20,11 +20,20 @@ namespace TaxiKmer.Core.World
         /// <summary>Étals sous parasol autour des lieux à clients (marchés, carrefours), et dans ce rayon.</summary>
         public int stallsPerStop = 6;
         public float stallRadius = 45f;
+        /// <summary>Objets autour de chaque étal (chaises, casiers, bidons), et un objet de bord de route tous les … m.</summary>
+        public int clutterPerStall = 3;
+        public float clutterSpacing = 45f;
         /// <summary>Pas de décor à moins de … m d'une autre rue (carrefours dégagés).</summary>
         public float junctionClearance = 9f;
     }
 
-    public enum PropKind { Pole, Mango, Palm, Stall }
+    public enum PropKind
+    {
+        Pole, Mango, Palm, Stall,
+        // Objets scannés (Poly Haven, CC0), posés tels quels par l'affichage : chaise en plastique, casier, bidon,
+        // pneu usé, fût métallique, sac de ciment, caisse en bois.
+        Chair, Crate, Jerrycan, Tyre, Barrel, CementBag, WoodenCrate,
+    }
 
     public struct Prop
     {
@@ -44,6 +53,11 @@ namespace TaxiKmer.Core.World
     /// </summary>
     public static class RoadsideProps
     {
+        private static readonly PropKind[] StallClutter = { PropKind.Chair, PropKind.Crate, PropKind.Jerrycan, PropKind.WoodenCrate };
+        private static readonly PropKind[] RoadClutter = { PropKind.Tyre, PropKind.Barrel, PropKind.CementBag, PropKind.WoodenCrate, PropKind.Jerrycan };
+
+        /// <summary>L'objet est un modèle scanné posé par l'affichage (et non un maillage construit par <see cref="PropBuilder"/>).</summary>
+        public static bool IsModel(PropKind k) => k >= PropKind.Chair;
         public static List<Prop> Plan(RoadsideConfig c, float[] route, IReadOnlyList<float> stopsAlong,
             Func<float, float, bool> dualAt, Func<float, float, bool> nearOtherRoad, int seed)
         {
@@ -105,7 +119,27 @@ namespace TaxiKmer.Core.World
                         Side(d, side, -1.5f + (float)rnd.NextDouble() * 2.5f, out var x, out var z, out var dx, out var dz);
                         if (nearOtherRoad(x, z)) continue;
                         props.Add(new Prop { Kind = PropKind.Stall, X = x, Z = z, DirX = dx, DirZ = dz, Scale = 1f, Variant = rnd.Next(3) });
+                        // Autour de l'étal : chaises en plastique, casiers, bidons (comme sur les photos de Kevin).
+                        for (var n = 0; n < c.clutterPerStall; n++)
+                        {
+                            var kind = n == 0 ? PropKind.Chair : StallClutter[rnd.Next(StallClutter.Length)];
+                            float ox = ((float)rnd.NextDouble() * 2f - 1f) * 1.6f, oz = ((float)rnd.NextDouble() * 2f - 1f) * 1.6f;
+                            if (Math.Abs(ox) < 0.9f && Math.Abs(oz) < 0.6f) ox = ox < 0 ? -1.1f : 1.1f; // pas sous la table
+                            props.Add(new Prop { Kind = kind, X = x + dz * ox + dx * oz, Z = z - dx * ox + dz * oz, DirX = (float)Math.Cos(rnd.NextDouble() * 6.28), DirZ = (float)Math.Sin(rnd.NextDouble() * 6.28), Scale = 1f, Variant = rnd.Next(4) });
+                        }
                     }
+
+            // Le long de la route : pneus usés, fûts, sacs de ciment, caisses, au bord du bas-côté.
+            foreach (var side in new[] { -1f, 1f })
+                for (var d = (float)rnd.NextDouble() * c.clutterSpacing; d < length; d += c.clutterSpacing * (0.5f + (float)rnd.NextDouble()))
+                {
+                    Side(d, side, 1f + (float)rnd.NextDouble() * 2f, out var x, out var z, out var dx, out var dz);
+                    if (nearOtherRoad(x, z)) continue;
+                    var kind = RoadClutter[rnd.Next(RoadClutter.Length)];
+                    var count = kind == PropKind.Tyre || kind == PropKind.CementBag ? 1 + rnd.Next(3) : 1;
+                    for (var n = 0; n < count; n++)
+                        props.Add(new Prop { Kind = kind, X = x + dx * n * 0.9f, Z = z + dz * n * 0.9f, DirX = (float)Math.Cos(rnd.NextDouble() * 6.28), DirZ = (float)Math.Sin(rnd.NextDouble() * 6.28), Scale = 1f, Variant = rnd.Next(4) });
+                }
             return props;
         }
     }

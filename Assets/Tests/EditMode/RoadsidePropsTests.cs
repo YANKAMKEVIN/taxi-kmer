@@ -18,7 +18,10 @@ namespace TaxiKmer.Core.Tests
             Assert.AreEqual(11, a.Count(p => p.Kind == PropKind.Pole), "Un poteau tous les 38 m sur 400 m (le premier à 19 m)");
             Assert.Greater(a.Count(p => p.Kind == PropKind.Mango || p.Kind == PropKind.Palm), 15);
             Assert.Greater(a.Count(p => p.Kind == PropKind.Stall), 0, "Étals autour du lieu à clients");
-            Assert.IsTrue(a.All(p => System.Math.Abs(p.X) >= c.singleOffset - 1.6f), "Rien sur la chaussée");
+            // Chaussée simple : 3,5 m de demi-largeur ; les objets autour des étals débordent jusqu'à 1,6 m de l'étal.
+            Assert.IsTrue(a.All(p => System.Math.Abs(p.X) >= c.singleOffset - 3.2f), "Rien sur la chaussée");
+            Assert.Greater(a.Count(p => p.Kind == PropKind.Chair), 0, "Chaises en plastique autour des étals");
+            Assert.Greater(a.Count(p => RoadsideProps.IsModel(p.Kind) && p.Kind != PropKind.Chair), 5, "Objets le long de la route");
             Assert.IsTrue(a.Where(p => p.Kind == PropKind.Pole).All(p => p.X < 0), "Poteaux d'un seul côté");
             Assert.IsTrue(a.Where(p => p.Kind == PropKind.Stall).All(p => System.Math.Abs(p.Z - 200f) <= c.stallRadius + 1f));
         }
