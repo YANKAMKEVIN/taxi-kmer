@@ -31,6 +31,7 @@ namespace UnityEngine.UI
         public Sprite sprite { get; set; }
         public Type type { get; set; }
         public bool preserveAspect { get; set; }
+        public float pixelsPerUnitMultiplier { get; set; }
     }
     public class Shadow : MonoBehaviour
     {
