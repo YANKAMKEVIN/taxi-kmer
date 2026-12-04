@@ -67,6 +67,7 @@ namespace TaxiKmer.Core.DotnetTests
             ["daylight.json"] = typeof(TaxiKmer.Core.World.DayLightConfig),
             ["city_style.json"] = typeof(TaxiKmer.Core.World.CityStyleConfig),
             ["roadside.json"] = typeof(TaxiKmer.Core.World.RoadsideConfig),
+            ["frontage.json"] = typeof(TaxiKmer.Core.World.FrontageConfig),
         };
 
         [Test]

@@ -19,7 +19,15 @@ namespace TaxiKmer.Core.World
         {
             var n = xz.Length / 2;
             if (n < 3) return;
-            var ccw = WorldGeometry.SignedArea(xz) > 0;
+            // Toujours dans le sens trigonométrique : la droite du spectateur suit alors le sens du mur, et les enseignes
+            // se lisent à l'endroit (dans l'autre sens, elles étaient en miroir).
+            if (WorldGeometry.SignedArea(xz) < 0)
+            {
+                var r = new float[xz.Length];
+                for (var i = 0; i < n; i++) { r[i * 2] = xz[(n - 1 - i) * 2]; r[i * 2 + 1] = xz[(n - 1 - i) * 2 + 1]; }
+                xz = r;
+            }
+            var ccw = true;
             var height = CityStyle.WallHeight(c, s);
             var wallTop = s.Roof == RoofKind.Concrete ? height + c.parapetHeight : height;
             var walls = set.Get((int)CitySlot.Wall0 + Math.Max(0, Math.Min(7, s.Wall)));
@@ -67,7 +75,7 @@ namespace TaxiKmer.Core.World
         }
 
         /// <summary>Paroi verticale de a à b entre y0 et y1, poussée de <paramref name="offset"/> m le long de la normale.</summary>
-        private static void WallQuad(MeshData m, float ax, float az, float bx, float bz, float y0, float y1, float u0, float u1,
+        internal static void WallQuad(MeshData m, float ax, float az, float bx, float bz, float y0, float y1, float u0, float u1,
             float nx, float nz, float offset, float v0 = float.NaN, float v1 = float.NaN)
         {
             ax += nx * offset; az += nz * offset; bx += nx * offset; bz += nz * offset;
@@ -82,7 +90,7 @@ namespace TaxiKmer.Core.World
         }
 
         /// <summary>Rectangle d'une case d'atlas (colonnes × rangées, rangée 0 en haut de l'image) posé sur le mur.</summary>
-        private static void AtlasQuad(MeshData m, float ax, float az, float dx, float dz, float from, float width, float y0, float y1,
+        internal static void AtlasQuad(MeshData m, float ax, float az, float dx, float dz, float from, float width, float y0, float y1,
             float nx, float nz, int cell, int cols, int rows)
         {
             var col = cell % cols;

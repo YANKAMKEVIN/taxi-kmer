@@ -1,0 +1,9 @@
+{
+    "_note": "Front de rue le long de l'itinéraire (04/12, après le retour de Kevin du 30/11 : « l'environnement ne ressemble à rien », de grands vides entre la route et les bâtiments) : kiosques en tôle, conteneurs-boutiques, murs de clôture avec portail, face à la route. Distances en mètres ; parts entre 0 et 1 (le reste : murs). Valeurs par défaut de Claude.",
+    "setback": 8.5,
+    "gapMin": 1.5,
+    "gapMax": 7,
+    "kioskShare": 0.35,
+    "containerShare": 0.25,
+    "junctionClearance": 10
+}

@@ -182,6 +182,37 @@ namespace TaxiKmer.World
                 return false;
             }
             var list = RoadsideProps.Plan(config, data.route?.xz, stopsAlong, Dual, NearOtherRoad, 2711);
+
+            // Front de rue : kiosques, conteneurs, murs, là où il n'y a pas déjà un bâtiment (Core/World/Frontage).
+            var fText = Resources.Load<TextAsset>("Data/frontage");
+            var fConfig = fText != null ? JsonUtility.FromJson<FrontageConfig>(fText.text) : new FrontageConfig();
+            var index = BuildingIndex(data);
+            bool Blocked(float x, float z, float radius)
+            {
+                var cx = Mathf.FloorToInt(x / 20f);
+                var cz = Mathf.FloorToInt(z / 20f);
+                for (var i = -1; i <= 1; i++)
+                    for (var j = -1; j <= 1; j++)
+                        if (index.TryGetValue(new Vector2Int(cx + i, cz + j), out var boxes))
+                            foreach (var b in boxes)
+                                if (x + radius > b.xMin && x - radius < b.xMax && z + radius > b.yMin && z - radius < b.yMax) return true;
+                return false;
+            }
+            bool NearJunction(float x, float z)
+            {
+                foreach (var r in data.roads)
+                {
+                    if (MainRoads.Contains(r.highway) || r.xz.Length < 4) continue;
+                    for (var i = 0; i + 3 < r.xz.Length; i += 2)
+                        if (SegmentDistance(x, z, r.xz[i], r.xz[i + 1], r.xz[i + 2], r.xz[i + 3]) < fConfig.junctionClearance + r.width / 2f) return true;
+                }
+                return false;
+            }
+            var frontage = Frontage.Plan(fConfig, config, data.route?.xz, Dual, Blocked, NearJunction, 4049);
+            var front = new Dictionary<Vector2Int, MeshSet>();
+            foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f);
+            Emit(transform, "Front de rue", front, true); // murs et kiosques solides : on ne roule pas au travers
+            Debug.Log($"[TaxiKmer] Front de rue : {frontage.Count} éléments.");
             var models = new GameObject("Objets de rue").transform;
             models.SetParent(transform, false);
             foreach (var p in list)
@@ -215,6 +246,31 @@ namespace TaxiKmer.World
         }
 
         private static readonly Dictionary<string, GameObject> PropModels = new Dictionary<string, GameObject>();
+
+        /// <summary>Boîtes englobantes des bâtiments, rangées par cases de 20 m (le front de rue ne les chevauche pas).</summary>
+        private static Dictionary<Vector2Int, List<Rect>> BuildingIndex(WorldData data)
+        {
+            var index = new Dictionary<Vector2Int, List<Rect>>();
+            foreach (var b in data.buildings)
+            {
+                if (b.xz.Length < 6) continue;
+                float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
+                for (var i = 0; i < b.xz.Length; i += 2)
+                {
+                    minX = Mathf.Min(minX, b.xz[i]); maxX = Mathf.Max(maxX, b.xz[i]);
+                    minZ = Mathf.Min(minZ, b.xz[i + 1]); maxZ = Mathf.Max(maxZ, b.xz[i + 1]);
+                }
+                var rect = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+                for (var cx = Mathf.FloorToInt(minX / 20f); cx <= Mathf.FloorToInt(maxX / 20f); cx++)
+                    for (var cz = Mathf.FloorToInt(minZ / 20f); cz <= Mathf.FloorToInt(maxZ / 20f); cz++)
+                    {
+                        var key = new Vector2Int(cx, cz);
+                        if (!index.TryGetValue(key, out var list)) index[key] = list = new List<Rect>();
+                        list.Add(rect);
+                    }
+            }
+            return index;
+        }
 
         private static float SegmentDistance(float x, float z, float ax, float az, float bx, float bz)
         {

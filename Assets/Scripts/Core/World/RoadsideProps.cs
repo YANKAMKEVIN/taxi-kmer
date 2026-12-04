@@ -66,6 +66,16 @@ namespace TaxiKmer.Core.World
             var cum = WorldGeometry.CumulativeLengths(route);
             var length = cum[cum.Length - 1];
             var rnd = new Random(seed);
+            // Jamais sur la chaussée : dans un virage serré, le point décalé d'un côté peut retomber sur la route plus loin
+            // (vu le 04/12 : un manguier au milieu de la route au départ). Distance à toute la route, pas au seul point.
+            var outsideRoad = nearOtherRoad;
+            nearOtherRoad = (x, z) =>
+            {
+                WorldGeometry.Project(route, cum, x, z, out var along, out var d);
+                WorldGeometry.SampleAlong(route, cum, along, out var px, out var pz, out _, out _);
+                var min = (dualAt(px, pz) ? c.dualOffset : c.singleOffset) - 3.2f;
+                return d < min || outsideRoad(x, z);
+            };
 
             void Side(float along, float side, float extra, out float x, out float z, out float dx, out float dz)
             {
