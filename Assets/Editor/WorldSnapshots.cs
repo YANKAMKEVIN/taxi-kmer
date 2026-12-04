@@ -58,6 +58,19 @@ namespace TaxiKmer.EditorTools
                 cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(new Vector3(tx, 1.5f, tz) - pos, Vector3.up));
                 Capture(cam, $"{k + 1:00}-{Mathf.RoundToInt(d)}m");
             }
+            // Vues de côté depuis la chaussée, vers les façades (à droite puis à gauche), à hauteur de chauffeur.
+            for (var k = 0; k < 4; k++)
+            {
+                var d = total * (0.08f + 0.84f * k / 3f);
+                WorldGeometry.SampleAlong(xz, cum, d, out var cx, out var cz, out var dx, out var dz);
+                var forward = new Vector3(dx, 0f, dz);
+                var right = new Vector3(dz, 0f, -dx);
+                var pos = new Vector3(cx, 1.6f, cz);
+                cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(forward + right * 1.2f, Vector3.up));
+                Capture(cam, $"2{k}-cote-droit-{Mathf.RoundToInt(d)}m");
+                cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(forward - right * 1.2f, Vector3.up));
+                Capture(cam, $"3{k}-cote-gauche-{Mathf.RoundToInt(d)}m");
+            }
             // Taxi au départ (dispensaire de Messassi), vu de derrière comme en jeu.
             var taxi = Object.FindFirstObjectByType<TaxiCar>();
             if (taxi != null)
