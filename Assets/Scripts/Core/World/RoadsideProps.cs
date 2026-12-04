@@ -7,9 +7,17 @@ namespace TaxiKmer.Core.World
     [Serializable]
     public class RoadsideConfig
     {
-        /// <summary>Écart au centre de l'itinéraire : chaussée simple, puis double voie (avec muret central).</summary>
-        public float singleOffset = 7.5f;
-        public float dualOffset = 12f;
+        /// <summary>
+        /// Écarts au bord du goudron (<see cref="RoadEdges"/>), sur le trottoir : poteaux, arbres (de … à … m), étals,
+        /// objets de bord de route.
+        /// </summary>
+        public float poleOffset = 0.55f;
+        public float treeOffsetMin = 1.1f;
+        public float treeOffsetMax = 2.2f;
+        public float mangoOffsetMin = 6.5f;
+        public float mangoOffsetMax = 10f;
+        public float stallOffset = 1.4f;
+        public float clutterOffset = 0.6f;
         /// <summary>Poteaux électriques en bois, d'un seul côté, reliés par trois fils qui pendent.</summary>
         public float poleSpacing = 38f;
         public float poleHeight = 8.5f;
@@ -59,7 +67,7 @@ namespace TaxiKmer.Core.World
         /// <summary>L'objet est un modèle scanné posé par l'affichage (et non un maillage construit par <see cref="PropBuilder"/>).</summary>
         public static bool IsModel(PropKind k) => k >= PropKind.Chair;
         public static List<Prop> Plan(RoadsideConfig c, float[] route, IReadOnlyList<float> stopsAlong,
-            Func<float, float, bool> dualAt, Func<float, float, bool> nearOtherRoad, int seed)
+            RoadEdges edges, Func<float, float, bool> nearOtherRoad, int seed)
         {
             var props = new List<Prop>();
             if (route == null || route.Length < 4) return props;
@@ -69,18 +77,12 @@ namespace TaxiKmer.Core.World
             // Jamais sur la chaussée : dans un virage serré, le point décalé d'un côté peut retomber sur la route plus loin
             // (vu le 04/12 : un manguier au milieu de la route au départ). Distance à toute la route, pas au seul point.
             var outsideRoad = nearOtherRoad;
-            nearOtherRoad = (x, z) =>
-            {
-                WorldGeometry.Project(route, cum, x, z, out var along, out var d);
-                WorldGeometry.SampleAlong(route, cum, along, out var px, out var pz, out _, out _);
-                var min = (dualAt(px, pz) ? c.dualOffset : c.singleOffset) - 3.2f;
-                return d < min || outsideRoad(x, z);
-            };
+            nearOtherRoad = (x, z) => edges.OnRoad(route, cum, x, z, 0.2f) || outsideRoad(x, z);
 
             void Side(float along, float side, float extra, out float x, out float z, out float dx, out float dz)
             {
                 WorldGeometry.SampleAlong(route, cum, along, out var cx, out var cz, out dx, out dz);
-                var offset = (dualAt(cx, cz) ? c.dualOffset : c.singleOffset) + extra;
+                var offset = edges.At(along, side) + extra;
                 // À droite dans le sens de l'itinéraire : (dz, -dx).
                 x = cx + dz * offset * side;
                 z = cz - dx * offset * side;
@@ -90,7 +92,7 @@ namespace TaxiKmer.Core.World
             var poles = new List<Prop>();
             for (var d = c.poleSpacing * 0.5f; d < length; d += c.poleSpacing)
             {
-                Side(d, -1f, 0.5f, out var x, out var z, out var dx, out var dz);
+                Side(d, -1f, c.poleOffset, out var x, out var z, out var dx, out var dz);
                 if (nearOtherRoad(x, z)) continue;
                 poles.Add(new Prop { Kind = PropKind.Pole, X = x, Z = z, DirX = dx, DirZ = dz, Scale = 0.95f + (float)rnd.NextDouble() * 0.1f, Variant = rnd.Next(3) });
             }
@@ -108,9 +110,13 @@ namespace TaxiKmer.Core.World
             foreach (var side in new[] { -1f, 1f })
                 for (var d = (float)rnd.NextDouble() * c.treeSpacing; d < length; d += c.treeSpacing * (0.5f + (float)rnd.NextDouble()))
                 {
-                    Side(d, side, 2.5f + (float)rnd.NextDouble() * 5f, out var x, out var z, out var dx, out var dz);
-                    if (nearOtherRoad(x, z)) continue;
+                    var roll = (float)rnd.NextDouble();
                     var palm = rnd.NextDouble() < c.palmShare;
+                    // Palmiers (fins) sur le trottoir ; manguiers (houppier bas et large) derrière le front de rue.
+                    var extra = palm ? c.treeOffsetMin + roll * (c.treeOffsetMax - c.treeOffsetMin)
+                        : c.mangoOffsetMin + roll * (c.mangoOffsetMax - c.mangoOffsetMin);
+                    Side(d, side, extra, out var x, out var z, out var dx, out var dz);
+                    if (nearOtherRoad(x, z)) continue;
                     props.Add(new Prop
                     {
                         Kind = palm ? PropKind.Palm : PropKind.Mango, X = x, Z = z, DirX = dx, DirZ = dz,
@@ -126,7 +132,7 @@ namespace TaxiKmer.Core.World
                         var d = stop + ((float)rnd.NextDouble() * 2f - 1f) * c.stallRadius;
                         if (d < 0f || d > length) continue;
                         var side = k % 2 == 0 ? 1f : -1f;
-                        Side(d, side, -1.5f + (float)rnd.NextDouble() * 2.5f, out var x, out var z, out var dx, out var dz);
+                        Side(d, side, c.stallOffset + ((float)rnd.NextDouble() - 0.5f) * 0.4f, out var x, out var z, out var dx, out var dz);
                         if (nearOtherRoad(x, z)) continue;
                         props.Add(new Prop { Kind = PropKind.Stall, X = x, Z = z, DirX = dx, DirZ = dz, Scale = 1f, Variant = rnd.Next(3) });
                         // Autour de l'étal : chaises en plastique, casiers, bidons (comme sur les photos de Kevin).
@@ -135,7 +141,9 @@ namespace TaxiKmer.Core.World
                             var kind = n == 0 ? PropKind.Chair : StallClutter[rnd.Next(StallClutter.Length)];
                             float ox = ((float)rnd.NextDouble() * 2f - 1f) * 1.6f, oz = ((float)rnd.NextDouble() * 2f - 1f) * 1.6f;
                             if (Math.Abs(ox) < 0.9f && Math.Abs(oz) < 0.6f) ox = ox < 0 ? -1.1f : 1.1f; // pas sous la table
-                            props.Add(new Prop { Kind = kind, X = x + dz * ox + dx * oz, Z = z - dx * ox + dz * oz, DirX = (float)Math.Cos(rnd.NextDouble() * 6.28), DirZ = (float)Math.Sin(rnd.NextDouble() * 6.28), Scale = 1f, Variant = rnd.Next(4) });
+                            float qx = x + dz * ox + dx * oz, qz = z - dx * ox + dz * oz;
+                            if (nearOtherRoad(qx, qz)) continue; // jamais sur la chaussée
+                            props.Add(new Prop { Kind = kind, X = qx, Z = qz, DirX = (float)Math.Cos(rnd.NextDouble() * 6.28), DirZ = (float)Math.Sin(rnd.NextDouble() * 6.28), Scale = 1f, Variant = rnd.Next(4) });
                         }
                     }
 
@@ -143,7 +151,7 @@ namespace TaxiKmer.Core.World
             foreach (var side in new[] { -1f, 1f })
                 for (var d = (float)rnd.NextDouble() * c.clutterSpacing; d < length; d += c.clutterSpacing * (0.5f + (float)rnd.NextDouble()))
                 {
-                    Side(d, side, 1f + (float)rnd.NextDouble() * 2f, out var x, out var z, out var dx, out var dz);
+                    Side(d, side, c.clutterOffset + (float)rnd.NextDouble() * 1.4f, out var x, out var z, out var dx, out var dz);
                     if (nearOtherRoad(x, z)) continue;
                     var kind = RoadClutter[rnd.Next(RoadClutter.Length)];
                     var count = kind == PropKind.Tyre || kind == PropKind.CementBag ? 1 + rnd.Next(3) : 1;

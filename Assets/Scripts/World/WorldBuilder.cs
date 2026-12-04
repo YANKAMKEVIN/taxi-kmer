@@ -122,7 +122,8 @@ namespace TaxiKmer.World
 
             // Bas-côtés de l'itinéraire : poteaux et fils, arbres, étals sous parasol (Core/World/RoadsideProps).
             var props = new Dictionary<Vector2Int, MeshSet>();
-            var obstacles = BuildProps(data, props);
+            var sidewalks = new Dictionary<Vector2Int, MeshSet>();
+            var obstacles = BuildProps(data, props, sidewalks);
 
             var root = transform;
             Emit(root, "Routes", roads, false);
@@ -130,6 +131,7 @@ namespace TaxiKmer.World
             Emit(root, "Lampadaires", lamps, false);
             Emit(root, "Bâtiments", buildings, buildingColliders);
             Emit(root, "Bas-côtés", props, false);
+            Emit(root, "Trottoirs", sidewalks, false); // sans collisionneur : la bordure ne bloque pas le taxi
             AddObstacles(root, obstacles);
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -155,7 +157,40 @@ namespace TaxiKmer.World
         }
 
         /// <summary>Planifie et construit les décors de bas-côté ; rend les obstacles à doter d'un collisionneur (troncs, poteaux).</summary>
-        private List<Prop> BuildProps(WorldData data, Dictionary<Vector2Int, MeshSet> props)
+        /// <summary>Test « sur le goudron d'un grand axe » rapide : segments rangés dans une grille de 20 m.</summary>
+        private static System.Func<float, float, bool> AsphaltIndex(WorldData data)
+        {
+            var grid = new Dictionary<Vector2Int, List<Vector4>>();
+            var halfWidths = new Dictionary<Vector4, float>();
+            foreach (var r in data.roads)
+            {
+                if (!MainRoads.Contains(r.highway) || r.xz.Length < 4) continue;
+                var half = Mathf.Max(3f, r.width) / 2f;
+                for (var i = 0; i + 3 < r.xz.Length; i += 2)
+                {
+                    var seg = new Vector4(r.xz[i], r.xz[i + 1], r.xz[i + 2], r.xz[i + 3]);
+                    halfWidths[seg] = half;
+                    int x0 = Mathf.FloorToInt((Mathf.Min(seg.x, seg.z) - half) / 20f), x1 = Mathf.FloorToInt((Mathf.Max(seg.x, seg.z) + half) / 20f);
+                    int z0 = Mathf.FloorToInt((Mathf.Min(seg.y, seg.w) - half) / 20f), z1 = Mathf.FloorToInt((Mathf.Max(seg.y, seg.w) + half) / 20f);
+                    for (var gx = x0; gx <= x1; gx++)
+                        for (var gz = z0; gz <= z1; gz++)
+                        {
+                            var key = new Vector2Int(gx, gz);
+                            if (!grid.TryGetValue(key, out var list)) grid[key] = list = new List<Vector4>();
+                            list.Add(seg);
+                        }
+                }
+            }
+            return (x, z) =>
+            {
+                if (!grid.TryGetValue(new Vector2Int(Mathf.FloorToInt(x / 20f), Mathf.FloorToInt(z / 20f)), out var list)) return false;
+                foreach (var s in list)
+                    if (SegmentDistance(x, z, s.x, s.y, s.z, s.w) < halfWidths[s]) return true;
+                return false;
+            };
+        }
+
+        private List<Prop> BuildProps(WorldData data, Dictionary<Vector2Int, MeshSet> props, Dictionary<Vector2Int, MeshSet> sidewalks)
         {
             var text = Resources.Load<TextAsset>("Data/roadside");
             var config = text != null ? JsonUtility.FromJson<RoadsideConfig>(text.text) : new RoadsideConfig();
@@ -164,17 +199,6 @@ namespace TaxiKmer.World
             if (stopsText != null)
                 foreach (var s in JsonUtility.FromJson<Core.Rides.StopsConfig>(stopsText.text).stops) stopsAlong.Add(s.distanceAlongRouteMeters);
 
-            var medians = data.traffic?.medians ?? System.Array.Empty<MedianData>();
-            bool Dual(float x, float z)
-            {
-                foreach (var m in medians)
-                {
-                    if (m.xz == null || m.xz.Length < 4) continue;
-                    WorldGeometry.Project(m.xz, WorldGeometry.CumulativeLengths(m.xz), x, z, out _, out var d);
-                    if (d < 6f) return true;
-                }
-                return false;
-            }
             bool NearOtherRoad(float x, float z)
             {
                 foreach (var r in data.roads)
@@ -185,7 +209,10 @@ namespace TaxiKmer.World
                 }
                 return false;
             }
-            var list = RoadsideProps.Plan(config, data.route?.xz, stopsAlong, Dual, NearOtherRoad, 2711);
+            // Bord réel du goudron de chaque côté de l'itinéraire (une ou deux chaussées) : trottoir, décors et front de rue
+            // s'y alignent.
+            var edges = data.route?.xz != null ? RoadEdges.Measure(data.route.xz, AsphaltIndex(data)) : RoadEdges.Constant(3.25f);
+            var list = RoadsideProps.Plan(config, data.route?.xz, stopsAlong, edges, NearOtherRoad, 2711);
 
             // Front de rue : kiosques, conteneurs, murs, là où il n'y a pas déjà un bâtiment (Core/World/Frontage).
             var fText = Resources.Load<TextAsset>("Data/frontage");
@@ -212,7 +239,8 @@ namespace TaxiKmer.World
                 }
                 return false;
             }
-            var frontage = Frontage.Plan(fConfig, config, data.route?.xz, Dual, Blocked, NearJunction, 4049);
+            var frontage = Frontage.Plan(fConfig, data.route?.xz, edges, Blocked, NearJunction, 4049);
+            Sidewalk.Build((x, z) => GetSet(sidewalks, Cell(x, z)), fConfig, data.route?.xz, edges, NearJunction);
             var front = new Dictionary<Vector2Int, MeshSet>();
             var cityStyle = LoadStyle(); // atlas des façades photo
             foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);
