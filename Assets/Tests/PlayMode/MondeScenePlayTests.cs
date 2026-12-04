@@ -76,6 +76,9 @@ namespace TaxiKmer.PlayModeTests
 
             // On « téléporte » le taxi à la destination et on vérifie que la vue suit (repère, bouton contextuel).
             var dest = street.FindStop(client.Client.DestinationStopId);
+            // Pas de piéton sous le taxi téléporté : en le dégageant, la physique lui donnait de la vitesse et le choc
+            // comptait comme un piéton renversé (les passagers partent ; vu en CI le 04/12 : « passagers 0 »).
+            foreach (var id in view.City.Pedestrians.People.Select(p => p.Id).ToList()) view.City.Pedestrians.Remove(id);
             taxi.PlaceOnRoute(dest.distanceAlongRouteMeters);
             var controls = Object.FindFirstObjectByType<DriverControls>();
             // Le taxi se pose sur ses roues avant d'être « arrêté » ; au premier lancement (shaders à compiler),
