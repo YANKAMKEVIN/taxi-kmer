@@ -102,7 +102,11 @@ namespace TaxiKmer.World
                     WorldGeometry.Project(route, routeCum, b.xz[0], b.xz[1], out _, out distance);
                 }
                 var s = CityStyle.For(style, b.id != 0 ? (int)(b.id % int.MaxValue) : bi, b.xz.Length / 2, distance);
-                if (b.levels > 1) s.Levels = b.levels; // étages connus d'OpenStreetMap : prioritaires
+                if (b.levels > 1 && b.levels != s.Levels)
+                {
+                    s.Levels = b.levels; // étages connus d'OpenStreetMap : prioritaires, et la façade photo suit
+                    if (s.HasFacade) s.HasFacade = (s.Facade = CityStyle.FacadeFor(style, s.Levels, bi)) >= 0;
+                }
                 if (s.Detailed) detailed++;
                 FacadeBuilder.Build(GetSet(buildings, Cell(b.xz[0], b.xz[1])), b.xz, s, style, FacesRoute);
             }
@@ -210,7 +214,8 @@ namespace TaxiKmer.World
             }
             var frontage = Frontage.Plan(fConfig, config, data.route?.xz, Dual, Blocked, NearJunction, 4049);
             var front = new Dictionary<Vector2Int, MeshSet>();
-            foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f);
+            var cityStyle = LoadStyle(); // atlas des façades photo
+            foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);
             Emit(transform, "Front de rue", front, true); // murs et kiosques solides : on ne roule pas au travers
             Debug.Log($"[TaxiKmer] Front de rue : {frontage.Count} éléments.");
             var models = new GameObject("Objets de rue").transform;

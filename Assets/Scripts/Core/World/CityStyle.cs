@@ -19,6 +19,9 @@ namespace TaxiKmer.Core.World
         RoofConcrete = 14,
         Windows = 15,
         Signs = 16,
+        // 17 à 25 : décors de bas-côté (PropBuilder).
+        /// <summary>Façades photo (atlas d'images générées, docs/design/da/prompts-facades.md).</summary>
+        Facades = 26,
     }
 
     /// <summary>Réglages de l'habillage des bâtiments (city_style.json), valeurs par défaut de Claude à valider sur captures.</summary>
@@ -47,6 +50,18 @@ namespace TaxiKmer.Core.World
         public float ridgeHeight = 1.3f;
         public float roofOverhang = 0.45f;
         public float parapetHeight = 0.6f;
+
+        /// <summary>Atlas des façades photo : colonnes × rangées de cases (rangée 0 en haut de l'image).</summary>
+        public int facadeColumns = 2;
+        public int facadeRows = 5;
+        /// <summary>Nombre de niveaux du bâtiment de chaque case (0 : pas une façade d'immeuble, par exemple un mur de clôture).</summary>
+        public int[] facadeLevels = { 3, 4, 1, 1, 2, 1, 1, 3, 0, 4 };
+        /// <summary>Largeur sur hauteur d'une image de façade.</summary>
+        public float facadeAspect = 2f;
+        /// <summary>Part des bâtiments détaillés près de l'itinéraire qui reçoivent une façade photo côté route.</summary>
+        public float facadeShare = 0.85f;
+        /// <summary>Mur côté route assez large pour une façade photo (m).</summary>
+        public float facadeMinWidth = 4.5f;
     }
 
     public enum RoofKind { Concrete, TinGable, TinFlat }
@@ -65,6 +80,9 @@ namespace TaxiKmer.Core.World
         public int Sign;
         public int Door;
         public bool Detailed;
+        /// <summary>Façade photo sur le mur côté route (case <see cref="Facade"/> de l'atlas) ; sinon fenêtres et devanture dessinées.</summary>
+        public bool HasFacade;
+        public int Facade;
     }
 
     public static class CityStyle
@@ -77,7 +95,7 @@ namespace TaxiKmer.Core.World
             var weights = near ? c.nearLevels : distanceToRoute < c.midRouteMeters ? c.midLevels : c.farLevels;
             var levels = 1 + Pick(weights, r.NextDouble());
             var tin = levels == 1 && r.NextDouble() < c.tinRoofShare;
-            return new BuildingStyle
+            var s = new BuildingStyle
             {
                 Levels = levels,
                 Wall = r.Next(Math.Max(1, c.wallVariants)),
@@ -89,6 +107,28 @@ namespace TaxiKmer.Core.World
                 Door = 12 + r.Next(2),
                 Detailed = distanceToRoute < c.detailMeters,
             };
+            // Tirée après le reste : les styles déjà vus ne changent pas.
+            var roll = r.NextDouble();
+            var pick = r.Next(1 << 16);
+            if (near && s.Detailed && roll < c.facadeShare)
+            {
+                s.Facade = FacadeFor(c, s.Levels, pick);
+                s.HasFacade = s.Facade >= 0;
+            }
+            return s;
+        }
+
+        /// <summary>Case de façade photo pour un bâtiment de <paramref name="levels"/> niveaux (-1 si aucune ne convient).</summary>
+        public static int FacadeFor(CityStyleConfig c, int levels, int pick)
+        {
+            if (c.facadeLevels == null) return -1;
+            var count = 0;
+            foreach (var l in c.facadeLevels) if (l == levels) count++;
+            if (count == 0) return -1;
+            var k = Math.Abs(pick) % count;
+            for (var i = 0; i < c.facadeLevels.Length; i++)
+                if (c.facadeLevels[i] == levels && k-- == 0) return i;
+            return -1;
         }
 
         /// <summary>Indice tiré selon des poids (somme quelconque) ; le dernier si les poids sont nuls.</summary>

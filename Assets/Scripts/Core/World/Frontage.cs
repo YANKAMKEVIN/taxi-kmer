@@ -17,6 +17,12 @@ namespace TaxiKmer.Core.World
         public float containerShare = 0.25f;
         /// <summary>Pas d'élément à moins de … m d'une autre rue (carrefours dégagés).</summary>
         public float junctionClearance = 10f;
+        /// <summary>Cases de l'atlas des façades photo (<see cref="CityStyleConfig"/>) : petites boutiques d'un niveau à la
+        /// place des conteneurs, et murs de clôture. Vide : éléments dessinés.</summary>
+        public int[] shopFacades = { 3, 5, 6 };
+        public int[] wallFacades = { 8 };
+        /// <summary>Hauteur (m) des petites boutiques à façade photo.</summary>
+        public float shopHeight = 3f;
     }
 
     public enum FrontageKind { Kiosk, Container, Wall }
@@ -81,14 +87,33 @@ namespace TaxiKmer.Core.World
         }
 
         /// <summary>Maillage d'un élément dans les emplacements du monde habillé (<see cref="CitySlot"/>).</summary>
-        public static void Build(MeshSet set, FrontageItem f)
+        /// <param name="style">Atlas des façades photo ; sans lui (ou sans cases dans <paramref name="c"/>), éléments dessinés.</param>
+        public static void Build(MeshSet set, FrontageItem f, FrontageConfig c = null, CityStyleConfig style = null)
         {
+            var shops = style != null ? c?.shopFacades : null;
+            var fences = style != null ? c?.wallFacades : null;
             switch (f.Kind)
             {
                 case FrontageKind.Kiosk: Kiosk(set, f); break;
+                case FrontageKind.Container when shops != null && shops.Length > 0:
+                    PhotoShop(set, f, shops[f.Variant % shops.Length], c.shopHeight, style);
+                    break;
                 case FrontageKind.Container: Container(set, f); break;
-                default: Wall(set, f); break;
+                default:
+                    Wall(set, f, fences != null && fences.Length > 0 ? fences[f.Variant % fences.Length] : -1, style);
+                    break;
             }
+        }
+
+        /// <summary>Petite boutique d'un niveau (call-box, pharmacie, maquis…) : façade photo, murs crépis, toit en tôle.</summary>
+        private static void PhotoShop(MeshSet set, FrontageItem f, int cell, float height, CityStyleConfig style)
+        {
+            const float depth = 3f;
+            Box(set.Get((int)CitySlot.Wall0 + f.Variant % 8), f, f.Width, depth, height);
+            var (ax, az) = FrontLeft(f);
+            var (rx, rz) = ViewerRight(f);
+            FacadeBuilder.PhotoQuads(set[CitySlot.Facades], ax, az, rx, rz, f.Width, 0f, height, f.NormalX, f.NormalZ, cell, style);
+            Lean(set[f.Variant % 3 == 0 ? CitySlot.RoofRust : CitySlot.RoofTin], f, f.Width + 0.3f, depth + 0.6f, height + 0.25f, height - 0.05f);
         }
 
         private static void Kiosk(MeshSet set, FrontageItem f)
@@ -119,14 +144,21 @@ namespace TaxiKmer.Core.World
             FacadeBuilder.AtlasQuad(set[CitySlot.Signs], ax, az, rx, rz, 0.5f, f.Width - 1f, 2.25f, 2.55f, f.NormalX, f.NormalZ, (f.Variant + 5) % 16, 2, 8);
         }
 
-        private static void Wall(MeshSet set, FrontageItem f)
+        private static void Wall(MeshSet set, FrontageItem f, int photo, CityStyleConfig style)
         {
             const float thickness = 0.25f, height = 2.2f;
             var walls = set.Get((int)CitySlot.Wall0 + (f.Variant + 3) % 8);
             Box(walls, f, f.Width, thickness, height);
             // Chaperon en béton et, une fois sur deux, un portail métallique (case de porte de l'atlas, élargie).
             Box(set[CitySlot.Median], f, f.Width + 0.1f, thickness + 0.1f, 0.12f, height);
-            if (f.Variant % 2 == 0)
+            if (photo >= 0)
+            {
+                // Mur de clôture photo (portail et inscriptions compris) sur la face côté route.
+                var (px, pz) = FrontLeft(f);
+                var (qx, qz) = ViewerRight(f);
+                FacadeBuilder.PhotoQuads(set[CitySlot.Facades], px, pz, qx, qz, f.Width, 0f, height, f.NormalX, f.NormalZ, photo, style);
+            }
+            else if (f.Variant % 2 == 0)
             {
                 var (ax, az) = FrontLeft(f, thickness);
                 var (rx, rz) = ViewerRight(f);

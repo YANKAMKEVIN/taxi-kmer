@@ -45,6 +45,7 @@ namespace TaxiKmer.EditorTools
             ("Umbrella1", "grey_plaster_02", new Color(0.9f, 0.2f, 0.15f), 0.3f),
             ("Umbrella2", "grey_plaster_02", new Color(1f, 0.8f, 0.15f), 0.3f),
             ("Goods", "enseignes_atlas", Color.white, 0.3f),
+            ("Facades", "facades_atlas", Color.white, 0.1f), // façades photo (tools/art/facade_atlas.py)
         };
 
         [MenuItem("Taxi Kmer/Matériaux du monde")]
@@ -64,7 +65,7 @@ namespace TaxiKmer.EditorTools
                 }
                 mat.shader = shader;
                 var atlas = texture.EndsWith("_atlas");
-                var albedo = Load(atlas ? $"{Textures}/{texture}.png" : $"{Textures}/{texture}/{texture}_albedo.jpg");
+                var albedo = Load(atlas ? AtlasPath(texture) : $"{Textures}/{texture}/{texture}_albedo.jpg");
                 mat.SetTexture("_BaseMap", albedo);
                 mat.SetColor("_BaseColor", tint);
                 mat.SetFloat("_Smoothness", smoothness);
@@ -86,6 +87,10 @@ namespace TaxiKmer.EditorTools
             Debug.Log($"[TaxiKmer] Matériaux du monde : {Specs.Length} dans {Materials}.");
         }
 
+        /// <summary>Atlas en PNG (dessins) ou en JPG (photos).</summary>
+        private static string AtlasPath(string name) =>
+            File.Exists($"{Textures}/{name}.png") ? $"{Textures}/{name}.png" : $"{Textures}/{name}.jpg";
+
         private static Texture2D Load(string path)
         {
             var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -104,11 +109,15 @@ namespace TaxiKmer.EditorTools
                 var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 imp.textureType = type;
                 imp.sRGBTexture = !mask && !normal;
-                imp.maxTextureSize = 1024;
+                // Façades photo : dix cases de 1024 × 512 (2048 × 2560, gardé tel quel : ASTC accepte ce format), lisibles de près.
+                var facades = path.Contains("facades_atlas");
+                imp.maxTextureSize = facades ? 4096 : 1024;
+                if (facades) imp.npotScale = TextureImporterNPOTScale.None;
                 imp.mipmapEnabled = true;
                 imp.anisoLevel = path.Contains("asphalt") || path.Contains("ground") ? 4 : 1; // sols vus en biais
                 imp.wrapMode = TextureWrapMode.Repeat;
                 if (path.Contains("_atlas")) imp.wrapMode = TextureWrapMode.Clamp;
+                if (path.Contains("facades_atlas")) imp.anisoLevel = 2; // vues en biais depuis la route
                 imp.SaveAndReimport();
             }
         }

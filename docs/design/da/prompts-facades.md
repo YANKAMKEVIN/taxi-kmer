@@ -1,5 +1,7 @@
 # Prompts ChatGPT : façades de Yaoundé pour Taxi Kmer
 
+**04/12 : série générée par Claude via Codex (dossier `facades/`, atlas du jeu).** Ordre des cases : 01 immeuble R+2 « Alimentation la Grâce », 02 R+3 inachevé, 03 maison en tôle rose, 04 call-box, 05 salon R+1, 06 pharmacie, 07 maquis, 08 R+2 vert d'eau à trois boutiques, 09 mur de clôture et portail, 10 R+3 ocre (boulangerie, papeterie). Pour en ajouter : même préambule, format 2:1, puis `tools/art/facade_atlas.py` et `facadeLevels` dans `city_style.json`.
+
 Pour chaque image : générer, puis l'envoyer telle quelle (PNG ou JPG). Claude la découpe, corrige la perspective si besoin et la plaque sur les bâtiments le long de la route. Une façade peut servir à plusieurs bâtiments (variantes de couleur ajoutées dans le jeu).
 
 **À coller au début de chaque prompt (format commun) :**
