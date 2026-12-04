@@ -49,6 +49,13 @@ namespace TaxiKmer.Core.World
                 WallQuad(walls, ax, az, bx, bz, 0f, wallTop, u0, u1, nx, nz, 0f);
 
                 if (!s.Detailed || len < 2.2f) continue;
+                if (s.HasFacade && !shopDone && len >= c.facadeMinWidth && facesRoute((ax + bx) / 2f, (az + bz) / 2f, nx, nz))
+                {
+                    // Façade photo sur toute la hauteur du mur côté route ; elle remplace fenêtres et devanture de ce mur.
+                    shopDone = true;
+                    PhotoQuads(set[CitySlot.Facades], ax, az, ex / len, ez / len, len, 0f, wallTop, nx, nz, s.Facade, c, true);
+                    continue;
+                }
                 var shopSide = s.Shop && !shopDone && len >= 3f && facesRoute((ax + bx) / 2f, (az + bz) / 2f, nx, nz);
                 if (shopSide) shopDone = true; // une devanture par boutique, sur le mur côté route
                 for (var level = 0; level < s.Levels; level++)
@@ -99,6 +106,54 @@ namespace TaxiKmer.Core.World
             float v0 = 1f - (row + 1) / (float)rows, v1 = 1f - row / (float)rows;
             WallQuad(m, ax + dx * from, az + dz * from, ax + dx * (from + width), az + dz * (from + width), y0, y1, u0, u1, nx, nz,
                 DetailOffset, v0, v1);
+        }
+
+        /// <summary>
+        /// Façade photo (case <paramref name="cell"/> de l'atlas) sur un mur de <paramref name="len"/> m, de y0 à y1. L'image
+        /// garde à peu près ses proportions : un mur trop large en aligne plusieurs, un mur trop étroit n'en montre que le
+        /// milieu. Sur un mur large, les images suivantes sont les autres façades de même hauteur (une rangée de commerces
+        /// plutôt que la même pharmacie trois fois) ; <paramref name="sameHeight"/> faux : la même image répétée.
+        /// </summary>
+        internal static void PhotoQuads(MeshData m, float ax, float az, float dx, float dz, float len, float y0, float y1,
+            float nx, float nz, int cell, CityStyleConfig c, bool sameHeight = false)
+        {
+            var cols = Math.Max(1, c.facadeColumns);
+            var rows = Math.Max(1, c.facadeRows);
+            if (cell < 0 || cell >= cols * rows || y1 <= y0) return;
+            var imageWidth = (y1 - y0) * c.facadeAspect; // largeur (m) de l'image entière à cette hauteur
+            var copies = Math.Max(1, (int)Math.Round(len / imageWidth));
+            var width = len / copies;
+            var shown = Math.Min(1f, width / imageWidth); // part de l'image visible, centrée
+            // Léger retrait dans la case : pas de bavure des cases voisines avec le filtrage.
+            const float inset = 0.002f;
+            var half = (shown / 2f) / cols - inset;
+            for (var k = 0; k < copies; k++)
+            {
+                var current = sameHeight ? NextSameHeight(c, cell, k) : cell;
+                var col = current % cols;
+                var row = current / cols;
+                var cu = (col + 0.5f) / cols;
+                float v0 = 1f - (row + 1) / (float)rows + inset, v1 = 1f - row / (float)rows - inset;
+                var from = width * k;
+                WallQuad(m, ax + dx * from, az + dz * from, ax + dx * (from + width), az + dz * (from + width), y0, y1,
+                    cu - half, cu + half, nx, nz, DetailOffset, v0, v1);
+            }
+        }
+
+        /// <summary>La <paramref name="k"/>-ième façade de même nombre de niveaux que <paramref name="cell"/>, en partant d'elle.</summary>
+        internal static int NextSameHeight(CityStyleConfig c, int cell, int k)
+        {
+            var levels = c.facadeLevels;
+            if (levels == null || cell >= levels.Length || k == 0) return cell;
+            var count = 0;
+            foreach (var l in levels) if (l == levels[cell]) count++;
+            k %= count;
+            for (var i = 0; i < levels.Length; i++)
+            {
+                var next = (cell + i) % levels.Length;
+                if (levels[next] == levels[cell] && k-- == 0) return next;
+            }
+            return cell;
         }
 
         /// <summary>Fenêtres régulières d'un niveau (et la porte d'entrée au rez-de-chaussée du premier mur).</summary>

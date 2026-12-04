@@ -44,5 +44,26 @@ namespace TaxiKmer.Core.Tests
                 Assert.Greater(set[CitySlot.Wall0 + 1].TriangleCount, 0, "Murs du kiosque");
             }
         }
+    
+        [Test]
+        public void Build_WithPhotoAtlas_ShopsAndWallsGetPhotos_KiosksStayDrawn()
+        {
+            var c = new FrontageConfig();
+            var style = new CityStyleConfig();
+            FrontageItem Item(FrontageKind k, float w) => new FrontageItem { Kind = k, X = 10f, Z = 0f, DirX = 0f, DirZ = 1f, NormalX = -1f, NormalZ = 0f, Width = w, Variant = 2 };
+            int Photos(FrontageItem f, CityStyleConfig st)
+            {
+                var set = new MeshSet();
+                Frontage.Build(set, f, c, st);
+                return set[CitySlot.Facades].TriangleCount;
+            }
+            Assert.AreEqual(2, Photos(Item(FrontageKind.Container, 6.1f), style), "Petite boutique : une image");
+            Assert.Greater(Photos(Item(FrontageKind.Wall, 12f), style), 2, "Long mur : image répétée");
+            Assert.AreEqual(0, Photos(Item(FrontageKind.Kiosk, 2.6f), style), "Kiosque dessiné");
+            Assert.AreEqual(0, Photos(Item(FrontageKind.Container, 6.1f), null), "Sans atlas : rien de photo");
+            var shop = new MeshSet();
+            Frontage.Build(shop, Item(FrontageKind.Container, 6.1f), c, style);
+            Assert.IsTrue(shop[CitySlot.Facades].Vertices.All(v => v.X < 10f), "Devant la face côté route");
+        }
     }
 }

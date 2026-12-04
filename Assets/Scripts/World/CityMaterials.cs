@@ -14,6 +14,8 @@ namespace TaxiKmer.World
             "RoofTin", "RoofRust", "RoofConcrete", "Windows", "Signs",
             // Décors de bas-côté (Core.World.PropBuilder, emplacements 17 à 25).
             "Pole", "Wire", "Trunk", "Foliage", "Stall", "Umbrella0", "Umbrella1", "Umbrella2", "Goods",
+            // Façades photo (emplacement 26).
+            "Facades",
         };
 
         public static Material Slot(int slot, Material fallback)
