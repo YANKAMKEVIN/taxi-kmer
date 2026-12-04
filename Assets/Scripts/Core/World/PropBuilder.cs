@@ -52,10 +52,8 @@ namespace TaxiKmer.Core.World
                 var y0 = ay + (by - ay) * t0 - sag * 4f * t0 * (1f - t0);
                 var y1 = ay + (by - ay) * t1 - sag * 4f * t1 * (1f - t1);
                 float x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
-                var dx = x1 - x0;
-                var dz = z1 - z0;
-                var len = (float)Math.Sqrt(dx * dx + dz * dz + (y1 - y0) * (y1 - y0));
-                WorldGeometry.AddBox(m, (x0 + x1) / 2f, (y0 + y1) / 2f, (z0 + z1) / 2f, 0.05f, 0.05f + Math.Abs(y1 - y0), len, dx, dz);
+                // Fil fin qui suit la pente du tronçon (une boîte posée à plat devenait une barre épaisse : vu le 04/12).
+                CockpitBuilder.Beam(m, new Vec3(x0, y0, z0), new Vec3(x1, y1, z1), 0.035f);
             }
         }
 
