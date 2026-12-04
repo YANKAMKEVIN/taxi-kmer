@@ -22,6 +22,8 @@ namespace TaxiKmer.Core.World
         // 17 à 25 : décors de bas-côté (PropBuilder).
         /// <summary>Façades photo (atlas d'images générées, docs/design/da/prompts-facades.md).</summary>
         Facades = 26,
+        /// <summary>Dalles du trottoir le long de l'itinéraire (<see cref="Sidewalk"/>).</summary>
+        Sidewalk = 27,
     }
 
     /// <summary>Réglages de l'habillage des bâtiments (city_style.json), valeurs par défaut de Claude à valider sur captures.</summary>

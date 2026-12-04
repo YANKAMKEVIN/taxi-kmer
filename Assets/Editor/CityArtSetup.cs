@@ -46,6 +46,7 @@ namespace TaxiKmer.EditorTools
             ("Umbrella2", "grey_plaster_02", new Color(1f, 0.8f, 0.15f), 0.3f),
             ("Goods", "enseignes_atlas", Color.white, 0.3f),
             ("Facades", "facades_atlas", Color.white, 0.1f), // façades photo (tools/art/facade_atlas.py)
+            ("Sidewalk", "concrete_pavement", new Color(0.95f, 0.88f, 0.8f), 0.2f), // trottoir, poussière rouge
         };
 
         [MenuItem("Taxi Kmer/Matériaux du monde")]

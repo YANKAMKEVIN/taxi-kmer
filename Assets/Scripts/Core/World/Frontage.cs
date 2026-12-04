@@ -7,14 +7,28 @@ namespace TaxiKmer.Core.World
     [Serializable]
     public class FrontageConfig
     {
-        /// <summary>Recul de la façade avant par rapport au bord des bas-côtés (au-delà des arbres et des étals).</summary>
-        public float setback = 8.5f;
+        /// <summary>Recul de la façade avant par rapport au bord du goudron : juste derrière le trottoir.</summary>
+        public float setback = 2.9f;
+        /// <summary>Trottoir : largeur depuis le bord du goudron (bordure comprise), bordure en béton, pas des tronçons.</summary>
+        public float sidewalkWidth = 2.6f;
+        public float curbWidth = 0.25f;
+        public float curbHeight = 0.15f;
+        public float sidewalkStep = 2f;
         /// <summary>Espace libre entre deux éléments, au hasard entre ces bornes.</summary>
         public float gapMin = 1.5f;
         public float gapMax = 7f;
-        /// <summary>Parts des kiosques en tôle, des conteneurs-boutiques et des murs de clôture (le reste).</summary>
-        public float kioskShare = 0.35f;
-        public float containerShare = 0.25f;
+        /// <summary>Parts des kiosques en tôle, des petites boutiques, des immeubles et des murs de clôture (le reste).</summary>
+        public float kioskShare = 0.25f;
+        public float containerShare = 0.2f;
+        public float buildingShare = 0.35f;
+        /// <summary>
+        /// Immeubles du front de rue (façade photo au bon nombre de niveaux) : poids des niveaux (R+0 à R+3), profondeur (m).
+        /// Leur largeur suit les proportions de l'image (niveaux × hauteur d'un niveau × largeur/hauteur de l'image).
+        /// </summary>
+        public float[] buildingLevels = { 0.15f, 0.35f, 0.3f, 0.2f };
+        public float buildingDepth = 7f;
+        public float levelHeight = 3f;
+        public float facadeAspect = 2f;
         /// <summary>Pas d'élément à moins de … m d'une autre rue (carrefours dégagés).</summary>
         public float junctionClearance = 10f;
         /// <summary>Cases de l'atlas des façades photo (<see cref="CityStyleConfig"/>) : petites boutiques d'un niveau à la
@@ -25,7 +39,7 @@ namespace TaxiKmer.Core.World
         public float shopHeight = 3f;
     }
 
-    public enum FrontageKind { Kiosk, Container, Wall }
+    public enum FrontageKind { Kiosk, Container, Wall, Building }
 
     /// <summary>Un élément du front de rue : position du milieu de sa face avant, direction de la route, largeur.</summary>
     public struct FrontageItem
@@ -38,6 +52,8 @@ namespace TaxiKmer.Core.World
         public float NormalX, NormalZ;
         public float Width;
         public int Variant;
+        /// <summary>Niveaux d'un immeuble (<see cref="FrontageKind.Building"/>).</summary>
+        public int Levels;
     }
 
     /// <summary>
@@ -48,7 +64,8 @@ namespace TaxiKmer.Core.World
     /// </summary>
     public static class Frontage
     {
-        public static List<FrontageItem> Plan(FrontageConfig c, RoadsideConfig road, float[] route, Func<float, float, bool> dualAt,
+        /// <param name="blocked">Un bâtiment occupe-t-il le disque (x, z, rayon) ?</param>
+        public static List<FrontageItem> Plan(FrontageConfig c, float[] route, RoadEdges edges,
             Func<float, float, float, bool> blocked, Func<float, float, bool> nearOtherRoad, int seed)
         {
             var items = new List<FrontageItem>();
@@ -62,11 +79,17 @@ namespace TaxiKmer.Core.World
                 while (d < length)
                 {
                     var roll = rnd.NextDouble();
-                    var kind = roll < c.kioskShare ? FrontageKind.Kiosk : roll < c.kioskShare + c.containerShare ? FrontageKind.Container : FrontageKind.Wall;
-                    var width = kind == FrontageKind.Kiosk ? 2.6f : kind == FrontageKind.Container ? 6.1f : 6f + (float)rnd.NextDouble() * 8f;
+                    var kind = roll < c.kioskShare ? FrontageKind.Kiosk
+                        : roll < c.kioskShare + c.containerShare ? FrontageKind.Container
+                        : roll < c.kioskShare + c.containerShare + c.buildingShare ? FrontageKind.Building
+                        : FrontageKind.Wall;
+                    var levels = kind == FrontageKind.Building ? 1 + CityStyle.Pick(c.buildingLevels, rnd.NextDouble()) : 0;
+                    var width = kind == FrontageKind.Kiosk ? 2.6f : kind == FrontageKind.Container ? 6.1f
+                        : kind == FrontageKind.Building ? levels * c.levelHeight * c.facadeAspect
+                        : 6f + (float)rnd.NextDouble() * 8f;
                     var mid = d + width / 2f;
                     WorldGeometry.SampleAlong(route, cum, mid, out var cx, out var cz, out var dx, out var dz);
-                    var offset = (dualAt(cx, cz) ? road.dualOffset : road.singleOffset) + c.setback;
+                    var offset = edges.At(mid, side) + c.setback;
                     // Droite de la route : (dz, -dx) ; la face avant regarde vers la route (normale opposée au côté).
                     float rx = dz * side, rz = -dx * side;
                     var x = cx + rx * offset;
@@ -74,11 +97,17 @@ namespace TaxiKmer.Core.World
                     // Dans un virage serré, le point décalé peut retomber sur la route plus loin : on vérifie toute la route
                     // (vu le 04/12 : un mur en travers de la chaussée au départ).
                     WorldGeometry.Project(route, cum, x, z, out _, out var clearance);
-                    if (clearance >= offset - 0.5f && !nearOtherRoad(x, z) && !blocked(x, z, width / 2f + 1.5f))
+                    // Emprise (de la face avant jusqu'à sa profondeur) libre de tout bâtiment : sondée tous les 2 m.
+                    var depth = kind == FrontageKind.Wall ? 0.3f : kind == FrontageKind.Building ? c.buildingDepth : 3f;
+                    var free = clearance >= offset - 0.5f && !nearOtherRoad(x, z);
+                    for (var t = -width / 2f; free && t <= width / 2f + 1e-3f; t += Math.Max(1f, Math.Min(2f, width / 2f)))
+                        free = !blocked(x + dx * t + rx * depth / 2f, z + dz * t + rz * depth / 2f, depth / 2f + 0.4f);
+                    var variant = rnd.Next(16);
+                    if (free)
                         items.Add(new FrontageItem
                         {
                             Kind = kind, X = x, Z = z, DirX = dx, DirZ = dz, NormalX = -rx, NormalZ = -rz, Width = width,
-                            Variant = rnd.Next(16),
+                            Variant = variant, Levels = levels,
                         });
                     d += width + c.gapMin + (float)rnd.NextDouble() * (c.gapMax - c.gapMin);
                 }
@@ -95,6 +124,7 @@ namespace TaxiKmer.Core.World
             switch (f.Kind)
             {
                 case FrontageKind.Kiosk: Kiosk(set, f); break;
+                case FrontageKind.Building: Building(set, f, c ?? new FrontageConfig(), style ?? new CityStyleConfig(), style != null); break;
                 case FrontageKind.Container when shops != null && shops.Length > 0:
                     PhotoShop(set, f, shops[f.Variant % shops.Length], c.shopHeight, style);
                     break;
@@ -103,6 +133,31 @@ namespace TaxiKmer.Core.World
                     Wall(set, f, fences != null && fences.Length > 0 ? fences[f.Variant % fences.Length] : -1, style);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Immeuble aligné sur le trottoir, habillé comme les autres (<see cref="FacadeBuilder"/>) : façade photo au bon
+        /// nombre de niveaux côté route, fenêtres sur les flancs, dalle béton.
+        /// </summary>
+        private static void Building(MeshSet set, FrontageItem f, FrontageConfig c, CityStyleConfig style, bool photo)
+        {
+            float bx = -f.NormalX * c.buildingDepth, bz = -f.NormalZ * c.buildingDepth; // vers l'arrière
+            var (ax, az) = FrontLeft(f);
+            var (rx, rz) = ViewerRight(f);
+            // Coins : avant gauche, avant droit, arrière droit, arrière gauche (vus de la route).
+            var xz = new[]
+            {
+                ax, az, ax + rx * f.Width, az + rz * f.Width,
+                ax + rx * f.Width + bx, az + rz * f.Width + bz, ax + bx, az + bz,
+            };
+            var cell = photo ? CityStyle.FacadeFor(style, f.Levels, f.Variant) : -1;
+            var s = new BuildingStyle
+            {
+                Levels = f.Levels, Wall = f.Variant % 8, Roof = RoofKind.Concrete, Detailed = true, Shop = true,
+                Window = f.Variant % 12, Sign = f.Variant, Door = 12 + f.Variant % 2, HasFacade = cell >= 0, Facade = cell,
+            };
+            // Le mur côté route est celui dont la normale extérieure suit celle de la face avant.
+            FacadeBuilder.Build(set, xz, s, style, (x, z, nx, nz) => nx * f.NormalX + nz * f.NormalZ > 0.7f);
         }
 
         /// <summary>Petite boutique d'un niveau (call-box, pharmacie, maquis…) : façade photo, murs crépis, toit en tôle.</summary>
