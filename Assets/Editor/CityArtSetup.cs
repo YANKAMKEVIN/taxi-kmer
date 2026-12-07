@@ -110,7 +110,7 @@ namespace TaxiKmer.EditorTools
                 var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 imp.textureType = type;
                 imp.sRGBTexture = !mask && !normal;
-                // Façades photo : dix cases de 1024 × 512 (2048 × 2560, gardé tel quel : ASTC accepte ce format), lisibles de près.
+                // Façades photo : vingt cases de 1024 × 512 (4096 × 2560, gardé tel quel : ASTC accepte ce format), lisibles de près.
                 var facades = path.Contains("facades_atlas");
                 imp.maxTextureSize = facades ? 4096 : 1024;
                 if (facades) imp.npotScale = TextureImporterNPOTScale.None;

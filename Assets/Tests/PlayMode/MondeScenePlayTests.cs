@@ -71,8 +71,14 @@ namespace TaxiKmer.PlayModeTests
             street.Update(0.1f, state);
             Assert.IsTrue(street.Waiting.Any(c => c.Calling), "Un client du dispensaire appelle");
             Assert.AreNotEqual(HonkResult.NobodyCalling, street.Honk(state, out var client));
-            var boardAt = new TaxiOnRoute { Along = client.Along, Direction = 1, Lateral = 2f };
-            Assert.AreEqual(BoardResult.Boarded, street.Perform(boardAt).Board);
+            // Le client peut marchander (tirage au hasard) : on accepte sa contre-offre, sinon le bouton ne propose pas la
+            // montée et l'issue « Boarded » par défaut masquait l'échec (vu en CI le 07/12 : « à bord après la montée : 0 »).
+            street.AnswerHaggle(true);
+            var boardAt = new TaxiOnRoute { Along = client.Along, Direction = 1, Lateral = 2f * client.Direction };
+            var boarding = street.Perform(boardAt);
+            Assert.AreEqual(StreetActionKind.Board, boarding.Kind, "Le bouton propose la montée");
+            Assert.AreEqual(BoardResult.Boarded, boarding.Board);
+            var boardedCount = street.Shift.Cabin.PassengerCount;
 
             // On « téléporte » le taxi à la destination et on vérifie que la vue suit (repère, bouton contextuel).
             var dest = street.FindStop(client.Client.DestinationStopId);
@@ -87,7 +93,8 @@ namespace TaxiKmer.PlayModeTests
             var seen = view.TaxiOnRouteNow();
             Assert.IsTrue(controls.ActionVisible, "Bouton « Faire descendre » affiché à la destination ; " +
                 $"action {street.AvailableAction(seen).Kind}, {seen.SpeedKmh:0.0} km/h, écart {seen.Lateral:0.0} m, à {seen.Along:0}/{dest.distanceAlongRouteMeters:0} m, " +
-                $"passagers {street.Shift.Cabin.PassengerCount}, carburant {street.Shift.Tank?.Litres:0.0} L, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
+                $"passagers {street.Shift.Cabin.PassengerCount} (à bord après la montée : {boardedCount}), partis sans payer {street.LeftUnpaid}, " +
+                $"même rue {ReferenceEquals(view.Street, street)}, carburant {street.Shift.Tank?.Litres:0.0} L, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
             StringAssert.StartsWith("Faire descendre", controls.ActionLabel);
             var marker = GameObject.Find("Repère " + dest.name);
             Assert.IsNotNull(marker, "Repère de destination visible");

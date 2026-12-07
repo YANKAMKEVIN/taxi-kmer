@@ -33,7 +33,7 @@ namespace TaxiKmer.Core.World
         public float junctionClearance = 10f;
         /// <summary>Cases de l'atlas des façades photo (<see cref="CityStyleConfig"/>) : petites boutiques d'un niveau à la
         /// place des conteneurs, et murs de clôture. Vide : éléments dessinés.</summary>
-        public int[] shopFacades = { 3, 5, 6 };
+        public int[] shopFacades = { 3, 5, 6, 17, 18 };
         public int[] wallFacades = { 8 };
         /// <summary>Hauteur (m) des petites boutiques à façade photo.</summary>
         public float shopHeight = 3f;

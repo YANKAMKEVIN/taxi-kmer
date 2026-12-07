@@ -54,10 +54,10 @@ namespace TaxiKmer.Core.World
         public float parapetHeight = 0.6f;
 
         /// <summary>Atlas des façades photo : colonnes × rangées de cases (rangée 0 en haut de l'image).</summary>
-        public int facadeColumns = 2;
+        public int facadeColumns = 4;
         public int facadeRows = 5;
         /// <summary>Nombre de niveaux du bâtiment de chaque case (0 : pas une façade d'immeuble, par exemple un mur de clôture).</summary>
-        public int[] facadeLevels = { 3, 4, 1, 1, 2, 1, 1, 3, 0, 4 };
+        public int[] facadeLevels = { 3, 4, 1, 1, 2, 1, 1, 3, 0, 4, 2, 2, 2, 2, 3, 3, 3, 1, 1, 4 };
         /// <summary>Largeur sur hauteur d'une image de façade.</summary>
         public float facadeAspect = 2f;
         /// <summary>Part des bâtiments détaillés près de l'itinéraire qui reçoivent une façade photo côté route.</summary>

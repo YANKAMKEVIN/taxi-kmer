@@ -83,8 +83,8 @@ namespace TaxiKmer.Core.Tests
             Assert.IsTrue(photo.Vertices.All(v => v.Z < 0f), "Devant le mur côté route");
             Assert.AreEqual(3 * c.levelHeight + c.parapetHeight, photo.Vertices.Max(v => v.Y), 1e-4f, "Sur toute la hauteur");
             Assert.AreEqual(0, set[CitySlot.Signs].TriangleCount, "La photo remplace la devanture dessinée");
-            // Case 1 : colonne de droite, rangée du haut.
-            Assert.IsTrue(photo.Uvs.All(uv => uv.U > 0.5f && uv.U < 1f && uv.V > 0.8f && uv.V < 1f), "Dans sa case de l'atlas");
+            // Case 1 : deuxième colonne (sur quatre), rangée du haut.
+            Assert.IsTrue(photo.Uvs.All(uv => uv.U > 0.25f && uv.U < 0.5f && uv.V > 0.8f && uv.V < 1f), "Dans sa case de l'atlas");
             Assert.Greater(set[CitySlot.Windows].TriangleCount, 0, "Fenêtres dessinées sur les autres murs");
         }
 
@@ -98,9 +98,10 @@ namespace TaxiKmer.Core.Tests
             var narrow = new MeshData();
             FacadeBuilder.PhotoQuads(narrow, 0f, 0f, 1f, 0f, 3f, 0f, 3f, 0f, -1f, 0, c);
             var span = narrow.Uvs.Max(uv => uv.U) - narrow.Uvs.Min(uv => uv.U);
-            Assert.AreEqual(0.25f, span, 0.01f, "3 m sur 6 : la moitié centrale de l'image (case d'une demi-largeur d'atlas)");
+            Assert.AreEqual(0.125f, span, 0.01f, "3 m sur 6 : la moitié centrale de l'image (case d'un quart de largeur d'atlas)");
             Assert.AreEqual(3, FacadeBuilder.NextSameHeight(c, 2, 1), "Après la maison en tôle (1 niveau), le call-box");
-            Assert.AreEqual(2, FacadeBuilder.NextSameHeight(c, 2, 4), "Quatre façades d'un niveau : on revient à la première");
+            Assert.AreEqual(17, FacadeBuilder.NextSameHeight(c, 2, 4), "Cinquième façade d'un niveau : le vulcanisateur");
+            Assert.AreEqual(2, FacadeBuilder.NextSameHeight(c, 2, 6), "Six façades d'un niveau : on revient à la première");
             Assert.AreEqual(9, FacadeBuilder.NextSameHeight(c, 1, 1), "R+3 : l'autre immeuble de quatre niveaux");
             var row = new MeshData();
             FacadeBuilder.PhotoQuads(row, 0f, 0f, 1f, 0f, 18f, 0f, 3f, 0f, -1f, 2, c, true);
