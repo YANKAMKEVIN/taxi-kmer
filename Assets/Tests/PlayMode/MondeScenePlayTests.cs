@@ -73,6 +73,7 @@ namespace TaxiKmer.PlayModeTests
             Assert.AreNotEqual(HonkResult.NobodyCalling, street.Honk(state, out var client));
             var boardAt = new TaxiOnRoute { Along = client.Along, Direction = 1, Lateral = 2f };
             Assert.AreEqual(BoardResult.Boarded, street.Perform(boardAt).Board);
+            var boardedCount = street.Shift.Cabin.PassengerCount;
 
             // On « téléporte » le taxi à la destination et on vérifie que la vue suit (repère, bouton contextuel).
             var dest = street.FindStop(client.Client.DestinationStopId);
@@ -87,7 +88,8 @@ namespace TaxiKmer.PlayModeTests
             var seen = view.TaxiOnRouteNow();
             Assert.IsTrue(controls.ActionVisible, "Bouton « Faire descendre » affiché à la destination ; " +
                 $"action {street.AvailableAction(seen).Kind}, {seen.SpeedKmh:0.0} km/h, écart {seen.Lateral:0.0} m, à {seen.Along:0}/{dest.distanceAlongRouteMeters:0} m, " +
-                $"passagers {street.Shift.Cabin.PassengerCount}, carburant {street.Shift.Tank?.Litres:0.0} L, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
+                $"passagers {street.Shift.Cabin.PassengerCount} (à bord après la montée : {boardedCount}), partis sans payer {street.LeftUnpaid}, " +
+                $"même rue {ReferenceEquals(view.Street, street)}, carburant {street.Shift.Tank?.Litres:0.0} L, fin {street.DayFinished}, titre passé {StreetView.TitleDone}, choix {view.Pending.Any}");
             StringAssert.StartsWith("Faire descendre", controls.ActionLabel);
             var marker = GameObject.Find("Repère " + dest.name);
             Assert.IsNotNull(marker, "Repère de destination visible");

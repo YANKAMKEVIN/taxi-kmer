@@ -9,7 +9,7 @@ Usage : python3 tools/art/facade_atlas.py <dossier des facade_NN.png> Assets/Art
 import glob, os, sys
 from PIL import Image
 
-COLS, ROWS, CW, CH = 2, 5, 1024, 512
+COLS, ROWS, CW, CH = 4, 5, 1024, 512  # 20 façades : 4096 × 2560
 # Part du haut de l'image retirée (végétation au-dessus du mur de clôture : le mur du jeu n'a que 2,2 m).
 CROP_TOP = {"facade_09": 0.22}
 

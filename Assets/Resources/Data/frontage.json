@@ -15,7 +15,7 @@
     "levelHeight": 3,
     "facadeAspect": 2,
     "junctionClearance": 10,
-    "shopFacades": [3, 5, 6],
+    "shopFacades": [3, 5, 6, 17, 18],
     "wallFacades": [8],
     "shopHeight": 3
 }
