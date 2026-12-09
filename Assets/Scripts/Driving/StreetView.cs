@@ -40,22 +40,13 @@ namespace TaxiKmer.Driving
 
         private float[] _xz;
         private float[] _cum;
-        private readonly Dictionary<RoadsideClient, Person> _people = new Dictionary<RoadsideClient, Person>();
-        private readonly Dictionary<string, GameObject> _stopMarkers = new Dictionary<string, GameObject>();
-        private readonly List<Bubble> _bubbles = new List<Bubble>();
-        private readonly List<Rect> _placed = new List<Rect>();
-        private readonly List<Image> _markerLabels = new List<Image>();
-        private readonly Text[] _messageLines = new Text[2];
-        private readonly Image[] _messagePanels = new Image[2];
-        private readonly MessageStack _messages = new MessageStack(2);
-        private readonly List<(Text text, float start, int amount)> _pops = new List<(Text, float, int)>();
-        private readonly RollingCounter _revenue = new RollingCounter(0);
+        // Morceaux de l'affichage (sortis de ce fichier le 09/12) : clients, repères, messages, panne sèche.
+        private RoadsideClientsView _clients;
+        private RouteMarkersView _markers;
+        private HudMessagesView _hud;
+        private DryTankView _dryTank;
         private bool _dayOverShown;
         private bool _lastHourShown;
-        private Text _endReminder;
-        // Panne sèche : choix « pousser » ou « appeler un technicien du quartier » (décision de Kevin, 2026-11-21).
-        private Image _pushButton, _technicianButton;
-        private Text _pushText, _technicianText;
         // Radio du taxi (radio.json ; créée seulement si enabled).
         private RadioView _radio;
         // Contrôles de police (police.json ; créés seulement si enabled, jalon 4 activé le 21/11).
@@ -64,8 +55,6 @@ namespace TaxiKmer.Driving
         private readonly List<string> _paperNews = new List<string>();
         private float _paperNewsAt = -1f;
         private bool _policeWasActive;
-        // Postes de contrôle dessinés dans le monde (tâche 4.5, primitives provisoires) : racine et policier de chaque poste.
-        private readonly List<(Core.Police.ControlPost post, GameObject root, Transform officer)> _postViews = new List<(Core.Police.ControlPost, GameObject, Transform)>();
         // Passagers qui parlent (dialogues.json ; créés seulement si enabled, jalon 5 activé le 21/11).
         private TalkView _talk;
         // Ambiance sonore de la rue (ambience.json, jalon 5) : rumeur, marché, klaxons, appels des clients.
@@ -114,36 +103,6 @@ namespace TaxiKmer.Driving
         /// <summary>Jour de la semaine de la journée en cours (calendrier, jalon 3).</summary>
         public CalendarDay Today { get; private set; }
         private System.Random _random;
-
-        /// <summary>Bulle d'un client : fond sombre arrondi, pointe, bordure (rentre / à déplacer / ne rentre pas), carrure, texte.</summary>
-        private sealed class Bubble
-        {
-            public RectTransform Root;
-            public Image Border;
-            public Image Pointer;
-            public Image Build;
-            public Text Text;
-        }
-
-        private const int RingSegments = 16;
-
-        private static readonly Color BubbleFits = new Color(0.3f, 0.85f, 0.4f);
-        private static readonly Color BubbleNeedsMove = new Color(1f, 0.6f, 0.15f);
-        private static readonly Color BubbleNoRoom = new Color(1f, 0.3f, 0.25f);
-
-        private sealed class Person
-        {
-            public GameObject Root;
-            public GameObject AcceptedMark;
-            public Transform Ring;
-        }
-
-        private static readonly Color[] Shirts =
-        {
-            new Color(0.85f, 0.2f, 0.2f), new Color(0.2f, 0.45f, 0.85f), new Color(0.15f, 0.6f, 0.3f),
-            new Color(0.95f, 0.6f, 0.1f), new Color(0.55f, 0.25f, 0.6f), new Color(0.9f, 0.9f, 0.85f),
-            new Color(0.1f, 0.1f, 0.12f), new Color(0.0f, 0.55f, 0.6f),
-        };
 
         private void Start()
         {
@@ -196,18 +155,16 @@ namespace TaxiKmer.Driving
             // Le taxi du joueur prend les mêmes détails que ceux de Yaoundé (plaques, baguette, pastille).
             trafficView.Decorate(taxi.transform, TaxiFactory.Length, TaxiFactory.Width, true, 0);
 
-            foreach (var stop in stops.stops) _stopMarkers[stop.id] = MakeStopMarker(stop);
-            if (_fuel.stations != null) foreach (var station in _fuel.stations) MakeStation(station);
+            _markers = new RouteMarkersView(transform, controls.Overlay, controls.Font, _xz, _cum, sideOffset, personMaterial, markerMaterial, _block);
+            foreach (var stop in stops.stops) _markers.AddStop(stop);
+            if (_fuel.stations != null) foreach (var station in _fuel.stations) _markers.AddStation(station);
             _sounds = taxi.GetComponent<TaxiSounds>();
             if (_sounds == null) _sounds = taxi.gameObject.AddComponent<TaxiSounds>(); // pas de « ?? » avec un objet Unity
             _tutorial = new Tutorial(PlayerPrefs.GetInt(TutorialDoneKey, 0) == 0, shift.Ledger.Versement);
             BuildHud();
             _gauges = new ShiftGaugesView(controls.Overlay, controls.Font);
-            _pushButton = UiKit.NewButton(controls.Overlay, controls.Font, FuelGauge.PushLabel, UiTheme.GlassStrong, out _pushText);
-            _technicianButton = UiKit.NewButton(controls.Overlay, controls.Font, "", UiTheme.Yellow, out _technicianText);
-            _technicianText.color = UiTheme.Ink;
-            _pushButton.gameObject.SetActive(false);
-            _technicianButton.gameObject.SetActive(false);
+            _dryTank = new DryTankView(controls.Overlay, controls.Font);
+            _clients = new RoadsideClientsView(transform, controls.Overlay, controls.Font, taxi, _trafficView, personMaterial, _block, sideOffset, ShortName);
             var radio = Load("Data/radio", new Core.Radio.RadioConfig());
             if (radio.enabled) _radio = new RadioView(controls.Overlay, controls.Font, taxi.gameObject, radio);
             var ambience = Load("Data/ambience", new AmbienceConfig());
@@ -237,12 +194,12 @@ namespace TaxiKmer.Driving
             if (police.enabled)
                 _police = new PoliceView(controls.Overlay, controls.Font, police, Save.StartDayPapers(police, _paperNews), Save.Career.DayNumber, _cum[_cum.Length - 1],
                     dayCfg.startHour * 60, dayCfg.endHour * 60, actualSeed + 47);
-            if (_police != null) foreach (var post in _police.Police.Schedule.Posts) _postViews.Add(MakePolicePost(post));
+            if (_police != null) foreach (var post in _police.Police.Schedule.Posts) _markers.AddPolicePost(post);
             _menu = new GameMenu(!TitleDone);
             _menuView = new GameMenuView(transform, controls.Font);
             _qualityView = controls.GetComponent<QualityView>();
             _settings.Volume = PlayerPrefs.GetFloat(VolumeKey, GameSettings.DefaultVolume);
-            AudioListener.volume = _settings.Volume;
+            SoundMute.Apply(_settings.Volume);
             _settings.Vibration = PlayerPrefs.GetInt(VibrationKey, 1) == 1;
             Haptics.Enabled = _settings.Vibration;
             _strip = new RouteStripView(controls.Overlay, controls.Font, stops.stops, _cum[_cum.Length - 1]);
@@ -436,9 +393,9 @@ namespace TaxiKmer.Driving
             UpdateTutorial(dt, state);
             AllocProbe.Mark("tutoriel");
 
-            SyncPeople();
+            _clients.Sync(Street, City, _camera);
             AllocProbe.Mark("silhouettes");
-            SyncStopMarkers(state.Along);
+            _markers.Sync(Street, _police, state.Along, _camera);
             AllocProbe.Mark("repères");
             UpdateHud();
             if (_cockpit == null) _cockpit = taxi.GetComponent<CockpitView>();
@@ -486,7 +443,7 @@ namespace TaxiKmer.Driving
                 case MenuChoice.VolumeDown:
                 case MenuChoice.VolumeUp:
                     if (choice == MenuChoice.VolumeUp) _settings.VolumeUp(); else _settings.VolumeDown();
-                    AudioListener.volume = _settings.Volume;
+                    SoundMute.Apply(_settings.Volume);
                     PlayerPrefs.SetFloat(VolumeKey, _settings.Volume);
                     PlayerPrefs.Save();
                     break;
@@ -640,7 +597,7 @@ namespace TaxiKmer.Driving
                         _sounds.PlayCoins();
                         Haptics.Play(HapticEvent.Payment);
                     }
-                    foreach (var c in outcome.Dropped) { SpawnLeavingPerson(c); _talk?.Forget(c.Id); }
+                    foreach (var c in outcome.Dropped) { _clients.SpawnLeaving(c); _talk?.Forget(c.Id); }
                     if (outcome.Refusal == null && outcome.Dropped != null && outcome.Dropped.Count > 0) _talk?.Say(Core.Talk.TalkTriggers.Paid, outcome.Dropped[0].Id, TalkView.RideValues(Street, outcome.Dropped[0].DestinationStopId, outcome.Dropped[0].ProposedFare));
                     break;
                 case StreetActionKind.Refuel:
@@ -718,132 +675,13 @@ namespace TaxiKmer.Driving
             }
         }
 
-        /// <summary>
-        /// Panne sèche hors de la station : deux boutons au milieu de l'écran (le taxi est arrêté), « Pousser le taxi »
-        /// (au pas) ou « Appeler un technicien (prix, délai) » ; touches U et T au clavier (KeyMap). Toute la règle est dans Core.
-        /// </summary>
-        private void UpdateDryTank(TaxiOnRoute state)
-        {
-            if (_pushButton == null || _technicianButton == null) return;
-            var show = !_menu.Frozen && _summaryView == null && Street.DryTankChoice(state);
-            _pushButton.gameObject.SetActive(show);
-            _technicianButton.gameObject.SetActive(show);
-            if (!show) return;
-
-            var h = Screen.height;
-            var bw = h * 0.6f;
-            var bh = h * 0.11f;
-            var y = h * 0.55f;
-            UiKit.PlaceTopCenter(_pushButton.rectTransform, y, bw, bh);
-            _pushButton.rectTransform.anchoredPosition = new Vector2(-bw * 0.55f, -y);
-            UiKit.PlaceTopCenter(_technicianButton.rectTransform, y, bw, bh);
-            _technicianButton.rectTransform.anchoredPosition = new Vector2(bw * 0.55f, -y);
-            _pushText.fontSize = _technicianText.fontSize = Mathf.RoundToInt(h * 0.032f);
-            _technicianText.text = FuelGauge.TechnicianLabel(Street.TechnicianQuote());
-
-            if (UiKit.Tapped(_pushButton.rectTransform) || UiKit.KeyDown(KeyAction.PushTaxi))
+        /// <summary>Panne sèche hors de la station : pousser ou appeler un technicien (<see cref="DryTankView"/>).</summary>
+        private void UpdateDryTank(TaxiOnRoute state) =>
+            _dryTank?.Update(Street, state, !_menu.Frozen && _summaryView == null, Toast, () =>
             {
-                if (Street.PushTaxi()) Toast(FuelGauge.PushingMessage, 5f);
-            }
-            else if (UiKit.Tapped(_technicianButton.rectTransform) || UiKit.KeyDown(KeyAction.CallTechnician))
-            {
-                if (Street.CallTechnician(out var call))
-                {
-                    _sounds.PlayCoins();
-                    Haptics.Play(HapticEvent.Payment);
-                    Toast(FuelGauge.TechnicianCame(call), 6f);
-                }
-            }
-            var stillShown = Street.DryTankChoice(state);
-            _pushButton.gameObject.SetActive(stillShown);
-            _technicianButton.gameObject.SetActive(stillShown);
-        }
-
-        /// <summary>Station-service provisoire (auvent et pompe en primitives) à droite de la route dans le sens vers Étoudi.</summary>
-        private void MakeStation(StationData station)
-        {
-            WorldGeometry.SampleAlong(_xz, _cum, station.distanceAlongRouteMeters, out var x, out var z, out var dx, out var dz);
-            var right = new Vector3(dz, 0f, -dx);
-            var root = new GameObject("Station " + station.name);
-            root.transform.SetParent(transform, false);
-            root.transform.SetPositionAndRotation(new Vector3(x, 0f, z) + right * (sideOffset + 6f),
-                Quaternion.LookRotation(new Vector3(dx, 0f, dz), Vector3.up));
-            var white = new Color(0.92f, 0.92f, 0.9f);
-            var red = new Color(0.8f, 0.12f, 0.1f);
-            Part(root.transform, PrimitiveType.Cube, new Vector3(0f, 4.2f, 0f), new Vector3(9f, 0.4f, 6f), white);
-            Part(root.transform, PrimitiveType.Cube, new Vector3(0f, 4.55f, 0f), new Vector3(9.1f, 0.3f, 6.1f), red);
-            foreach (var px in new[] { -3.5f, 3.5f })
-                Part(root.transform, PrimitiveType.Cube, new Vector3(px, 2f, 0f), new Vector3(0.3f, 4f, 0.3f), white);
-            Part(root.transform, PrimitiveType.Cube, new Vector3(0f, 0.8f, 0f), new Vector3(0.8f, 1.6f, 0.5f), red);
-            Part(root.transform, PrimitiveType.Cube, new Vector3(-5.5f, 3f, -2.5f), new Vector3(0.25f, 6f, 0.25f), white);
-            Part(root.transform, PrimitiveType.Cube, new Vector3(-5.5f, 6.2f, -2.5f), new Vector3(1.6f, 1.2f, 0.2f), red);
-        }
-
-        /// <summary>
-        /// Poste de contrôle (tâche 4.5, primitives provisoires) à droite de la route dans le sens vers Étoudi : fixe =
-        /// abri bleu, barrière rouge et blanche, plots ; volant = plots et pick-up de police. Un policier attend au bord
-        /// de la chaussée (il s'avance quand il arrête le taxi). Règle d'affichage : <see cref="Core.Police.PoliceMarkers"/>.
-        /// </summary>
-        private (Core.Police.ControlPost, GameObject, Transform) MakePolicePost(Core.Police.ControlPost post)
-        {
-            WorldGeometry.SampleAlong(_xz, _cum, post.Along, out var x, out var z, out var dx, out var dz);
-            var right = new Vector3(dz, 0f, -dx);
-            var root = new GameObject(Core.Police.PoliceMarkers.Label(post) + " " + post.Id);
-            root.transform.SetParent(transform, false);
-            // Repère local : +x vers l'extérieur de la route, -x vers la chaussée, +z dans le sens de la marche.
-            root.transform.SetPositionAndRotation(new Vector3(x, 0f, z) + right * (sideOffset + 2.5f),
-                Quaternion.LookRotation(new Vector3(dx, 0f, dz), Vector3.up));
-            var blue = new Color(0.1f, 0.2f, 0.45f);
-            var white = new Color(0.92f, 0.92f, 0.9f);
-            var red = new Color(0.8f, 0.12f, 0.1f);
-            var orange = new Color(1f, 0.45f, 0.05f);
-            if (!post.Flying)
-            {
-                Part(root.transform, PrimitiveType.Cube, new Vector3(2.5f, 1.3f, 0f), new Vector3(2.4f, 2.6f, 2.4f), blue);
-                Part(root.transform, PrimitiveType.Cube, new Vector3(2.5f, 2.75f, 0f), new Vector3(2.8f, 0.3f, 2.8f), white);
-                Part(root.transform, PrimitiveType.Cube, new Vector3(0.6f, 0.6f, 3f), new Vector3(0.3f, 1.2f, 0.3f), white);
-                for (var i = 0; i < 4; i++) // barrière rabattue le long du bord, bandes rouges et blanches
-                    Part(root.transform, PrimitiveType.Cube, new Vector3(0.6f, 1.1f, 3.6f + i * 0.9f), new Vector3(0.15f, 0.15f, 0.9f), i % 2 == 0 ? red : white);
-            }
-            else
-            {
-                Part(root.transform, PrimitiveType.Cube, new Vector3(2.2f, 0.8f, 0f), new Vector3(1.9f, 1f, 4.4f), blue);
-                Part(root.transform, PrimitiveType.Cube, new Vector3(2.2f, 1.6f, 0.8f), new Vector3(1.8f, 0.7f, 1.8f), blue);
-                Part(root.transform, PrimitiveType.Cube, new Vector3(2.2f, 2.05f, 0.8f), new Vector3(0.9f, 0.15f, 0.3f), red);
-            }
-            foreach (var cz in new[] { -6f, -3f, 3f }) // plots
-                Part(root.transform, PrimitiveType.Cylinder, new Vector3(-0.8f, 0.35f, cz), new Vector3(0.35f, 0.35f, 0.35f), orange);
-            var officer = new GameObject("Policier").transform;
-            officer.SetParent(root.transform, false);
-            officer.localPosition = new Vector3(0f, 0f, -1f);
-            Part(officer, PrimitiveType.Capsule, new Vector3(0f, 0.85f, 0f), new Vector3(0.55f, 0.85f, 0.45f), new Color(0.25f, 0.3f, 0.2f));
-            Part(officer, PrimitiveType.Sphere, new Vector3(0f, 1.82f, 0f), Vector3.one * 0.26f, new Color(0.35f, 0.22f, 0.14f));
-            Part(officer, PrimitiveType.Cylinder, new Vector3(0f, 2f, 0f), new Vector3(0.32f, 0.05f, 0.32f), blue); // képi
-            root.SetActive(false);
-            return (post, root, officer);
-        }
-
-        /// <summary>
-        /// Postes de contrôle à chaque image : visibles selon <see cref="Core.Police.PoliceMarkers.Visible"/>, policier
-        /// sur la chaussée pendant qu'il arrête le taxi, texte « Contrôle » au-dessus quand le taxi approche. Rend
-        /// l'index du prochain texte de repère libre.
-        /// </summary>
-        private int SyncPolicePosts(int labelIndex, float along)
-        {
-            if (_police == null) return labelIndex;
-            var minute = Street.Shift.Clock.GameMinutes;
-            var current = _police.Active ? _police.Police.CurrentPost : null;
-            foreach (var (post, root, officer) in _postViews)
-            {
-                var visible = Core.Police.PoliceMarkers.Visible(post, minute);
-                root.SetActive(visible);
-                if (!visible) continue;
-                officer.localPosition = new Vector3(Core.Police.PoliceMarkers.Holding(post, current) ? -3f : 0f, 0f, -1f);
-                if (!Street.DayFinished && Core.Police.PoliceMarkers.LabelShown(post, along))
-                    ShowMarkerLabel(labelIndex++, root.transform.position + Vector3.up * 3.6f, Core.Police.PoliceMarkers.Label(post));
-            }
-            return labelIndex;
-        }
+                _sounds.PlayCoins();
+                Haptics.Play(HapticEvent.Payment);
+            });
 
         private void ShowSummary()
         {
@@ -851,9 +689,7 @@ namespace TaxiKmer.Driving
             controls.Locked = true;
             controls.ActionVisible = false;
             _sounds.Muted = true;
-            _messages.Clear();
-            foreach (var p in _pops) Destroy(p.text.gameObject);
-            _pops.Clear();
+            _hud.Clear();
             if (_road != null) Save.Data.career.vehicleDamage = _road.Road.Car.Damage; // les dégâts passent d'un jour à l'autre
             var closure = Save.CloseDay();
             _summaryView = gameObject.AddComponent<DaySummaryView>();
@@ -878,404 +714,35 @@ namespace TaxiKmer.Driving
         /// <summary>Le menu (titre, pause, réglages) gèle le jeu.</summary>
         public bool MenuFrozen => _menu != null && _menu.Frozen;
 
-        // ---------- Silhouettes ----------
-
-        private readonly HashSet<RoadsideClient> _syncSeen = new HashSet<RoadsideClient>();
-        private readonly List<RoadsideClient> _syncGone = new List<RoadsideClient>();
-        private readonly List<RoadsideClient> _syncCalling = new List<RoadsideClient>();
-        private readonly List<string> _messageBuffer = new List<string>();
-        private System.Comparison<RoadsideClient> _byDistance;
-        private Vector3 _sortFrom;
-
-        private int CompareByDistance(RoadsideClient a, RoadsideClient b) =>
-            (_people[a].Root.transform.position - _sortFrom).sqrMagnitude.CompareTo((_people[b].Root.transform.position - _sortFrom).sqrMagnitude);
-
-        private void SyncPeople()
-        {
-            // Ensembles réutilisés d'une image à l'autre (pas d'allocation par image).
-            var seen = _syncSeen;
-            seen.Clear();
-            foreach (var c in Street.Waiting) seen.Add(c);
-            var gone = _syncGone;
-            gone.Clear();
-            foreach (var kv in _people)
-                if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
-            foreach (var c in gone)
-            {
-                Destroy(_people[c].Root);
-                _people.Remove(c);
-            }
-
-            var calling = _syncCalling;
-            calling.Clear();
-            foreach (var c in Street.Waiting)
-            {
-                if (!_people.TryGetValue(c, out var person)) _people[c] = person = MakePerson(c);
-                var accepted = c.State == RoadsideState.Accepted;
-                person.AcceptedMark.SetActive(accepted);
-                if (accepted)
-                {
-                    var k = WorldMarkers.RingPulse(Time.time);
-                    person.Ring.localScale = new Vector3(k, 1f, k);
-                }
-                if (c.Calling) calling.Add(c);
-            }
-            // Le plus proche d'abord : sa bulle reste à sa place, les suivantes montent si elles la chevauchent.
-            var taxiPos = taxi.transform.position;
-            _sortFrom = taxiPos;
-            calling.Sort(_byDistance ??= CompareByDistance);
-            _placed.Clear();
-            for (var i = 0; i < calling.Count; i++)
-            {
-                var c = calling[i];
-                ShowBubble(i, _people[c].Root.transform.position + Vector3.up * 2.4f, c.Client);
-            }
-            for (var i = calling.Count; i < _bubbles.Count; i++) _bubbles[i].Root.gameObject.SetActive(false);
-        }
-
-        private Person MakePerson(RoadsideClient c)
-        {
-            // Sur le trottoir de la chaussée de son sens (CityLife), tourné vers les taxis qui arrivent.
-            var place = City.Place(c);
-            var pos = new Vector3(place.X, 0f, place.Z);
-            var root = new GameObject("Client " + c.Client.Id);
-            root.transform.SetParent(transform, false);
-            root.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(new Vector3(place.FaceX, 0f, place.FaceZ), Vector3.up));
-
-            var look = c.Client.Id.GetHashCode() & 0x7fffffff;
-            var shirt = Shirts[look % Shirts.Length];
-            PeopleMeshes.Dress(PeopleMeshes.Build(root.transform, "Silhouette"), Corpulence(c.Client.Corpulence), look, shirt, _trafficView.Paint);
-            // Client accepté : anneau jaune qui pulse au sol sous lui, et zone d'arrêt dessinée sur la voie devant lui
-            // (le taxi s'y arrête pour le faire monter ; local +z = vers la route).
-            var mark = new GameObject("Client accepté");
-            mark.transform.SetParent(root.transform, false);
-            var yellow = new Color(1f, 0.8f, 0.05f);
-            var ring = new GameObject("Anneau").transform;
-            ring.SetParent(mark.transform, false);
-            for (var i = 0; i < RingSegments; i++)
-            {
-                var a = i * 360f / RingSegments;
-                var seg = Part(ring, PrimitiveType.Cube, Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.03f, 0.8f),
-                    new Vector3(0.34f, 0.02f, 0.12f), yellow);
-                seg.transform.localRotation = Quaternion.Euler(0f, a, 0f);
-            }
-            Part(mark.transform, PrimitiveType.Cube, new Vector3(0f, 0.02f, sideOffset - taxi.laneOffset), new Vector3(8f, 0.02f, 2.4f),
-                new Color(1f, 0.85f, 0.2f));
-            mark.SetActive(false);
-            return new Person { Root = root, AcceptedMark = mark, Ring = ring };
-        }
-
-        private void SpawnLeavingPerson(Client c)
-        {
-            var t = taxi.transform;
-            var go = new GameObject("Client déposé");
-            go.transform.SetPositionAndRotation(t.position + t.right * 2.5f, Quaternion.LookRotation(t.right, Vector3.up));
-            var look = c.Id.GetHashCode() & 0x7fffffff;
-            PeopleMeshes.Dress(PeopleMeshes.Build(go.transform, "Silhouette"), Corpulence(c.Corpulence), look, Shirts[look % Shirts.Length], _trafficView.Paint);
-            Destroy(go, 5f);
-        }
-
-        private static int Corpulence(Core.Rides.Corpulence c) => c == Core.Rides.Corpulence.Mince ? 0 : c == Core.Rides.Corpulence.Costaud ? 2 : 1;
-
-        private GameObject Part(Transform parent, PrimitiveType type, Vector3 pos, Vector3 scale, Color color)
-        {
-            var go = GameObject.CreatePrimitive(type);
-            Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = scale;
-            var r = go.GetComponent<MeshRenderer>();
-            if (personMaterial != null) r.sharedMaterial = personMaterial;
-            _block.SetColor("_BaseColor", color);
-            r.SetPropertyBlock(_block);
-            return go;
-        }
-
-        // ---------- Repères de destination ----------
-
-        private GameObject MakeStopMarker(Stop stop)
-        {
-            WorldGeometry.SampleAlong(_xz, _cum, stop.distanceAlongRouteMeters, out var x, out var z, out _, out _);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "Repère " + stop.name;
-            Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(x, 6f, z);
-            go.transform.localScale = new Vector3(0.6f, 6f, 0.6f);
-            if (markerMaterial != null) go.GetComponent<MeshRenderer>().sharedMaterial = markerMaterial;
-            go.SetActive(false);
-            return go;
-        }
-
-        private void SyncStopMarkers(float taxiAlong)
-        {
-            var shown = 0;
-            foreach (var kv in _stopMarkers)
-            {
-                var count = Street.Shift.Cabin.PassengersFor(kv.Key).Count;
-                kv.Value.SetActive(count > 0);
-                if (count == 0 || Street.DayFinished) continue;
-                ShowMarkerLabel(shown++, kv.Value.transform.position + Vector3.up * 6.8f,
-                    WorldMarkers.DestinationLabel(Street.FindStop(kv.Key)?.name ?? kv.Key, count));
-            }
-            shown = SyncPolicePosts(shown, taxiAlong);
-            for (var i = shown; i < _markerLabels.Count; i++) _markerLabels[i].gameObject.SetActive(false);
-        }
-
-        /// <summary>Nom du lieu et nombre de passagers qui y descendent, au-dessus de la colonne (texte d'écran).</summary>
-        private void ShowMarkerLabel(int index, Vector3 world, string text)
-        {
-            while (_markerLabels.Count <= index)
-            {
-                var bg = UiKit.NewImage(controls.Overlay, "Nom du repère", new Color(0.06f, 0.3f, 0.14f, 0.82f), UiKit.Rounded);
-                var r = bg.rectTransform;
-                r.anchorMin = r.anchorMax = Vector2.zero;
-                r.pivot = new Vector2(0.5f, 0f);
-                var t = UiKit.NewText(bg.transform, controls.Font, TextAnchor.MiddleCenter, Color.white);
-                t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                UiKit.Fill(t.rectTransform);
-                _markerLabels.Add(bg);
-            }
-            var label = _markerLabels[index];
-            var screen = _camera != null ? _camera.WorldToScreenPoint(world) : Vector3.back;
-            var visible = screen.z > 0f;
-            label.gameObject.SetActive(visible);
-            if (!visible) return;
-            var h = Screen.height;
-            var text2 = label.GetComponentInChildren<Text>();
-            text2.text = text;
-            text2.fontSize = Mathf.RoundToInt(h * Mathf.Clamp(1.2f / screen.z, 0.026f, 0.04f));
-            var size = new Vector2(text2.preferredWidth + h * 0.03f, text2.fontSize * 1.6f);
-            label.rectTransform.sizeDelta = size;
-            // Les repères lointains se rejoignent à l'écran : un nom qui en chevauche un autre monte d'un cran (vu le 30/11).
-            if (index == 0) _labelRects.Clear();
-            var pos = new Vector2(screen.x, screen.y);
-            for (var guard = 0; guard < 6; guard++)
-            {
-                var rect = new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y);
-                var hit = false;
-                foreach (var other in _labelRects)
-                    if (other.Overlaps(rect)) { pos.y = other.yMax + h * 0.006f; hit = true; break; }
-                if (!hit) break;
-            }
-            _labelRects.Add(new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y));
-            label.rectTransform.anchoredPosition = pos;
-        }
-
-        private readonly List<Rect> _labelRects = new List<Rect>();
-
         // ---------- Interface ----------
 
         private void BuildHud()
         {
-            for (var i = 0; i < _messageLines.Length; i++)
-            {
-                // Interface B : chaque message dans une pastille de verre fumé (posée avant le texte : dessous).
-                _messagePanels[i] = UiTheme.Panel(controls.Overlay, "Message");
-                var pr = _messagePanels[i].rectTransform;
-                pr.anchorMin = pr.anchorMax = pr.pivot = new Vector2(0.5f, 1f);
-                _messageLines[i] = NewText(TextAnchor.MiddleCenter);
-                var tr = _messageLines[i].rectTransform;
-                tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(0.5f, 1f);
-            }
-
-            // Rappel de fin de journée, en petit en bas au centre (entre les flèches et les pédales).
-            _endReminder = NewText(TextAnchor.LowerCenter);
-            _endReminder.color = new Color(1f, 0.75f, 0.35f);
-            _endReminder.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var er = _endReminder.rectTransform;
-            er.anchorMin = er.anchorMax = er.pivot = new Vector2(0.5f, 0f);
-
+            _hud = new HudMessagesView(controls.Overlay, controls.Font);
             _tutorialPanel = UiTheme.Panel(controls.Overlay, "Tutoriel", strong: true);
             _tutorialText = UiKit.NewText(_tutorialPanel.transform, UiTheme.Font, TextAnchor.MiddleCenter, UiTheme.Yellow);
             UiKit.Fill(_tutorialText.rectTransform, Screen.height * 0.015f);
             _tutorialPanel.gameObject.SetActive(false);
         }
 
-        private Text NewText(TextAnchor anchor)
-        {
-            var go = new GameObject("Texte", typeof(RectTransform), typeof(Text));
-            go.transform.SetParent(controls.Overlay, false);
-            var t = go.GetComponent<Text>();
-            t.font = controls.Font;
-            t.alignment = anchor;
-            t.color = Color.white;
-            t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            UiTheme.SoftShadow(t);
-            return t;
-        }
-
-        private Bubble NewBubble()
-        {
-            var go = new GameObject("Bulle", typeof(RectTransform));
-            go.transform.SetParent(controls.Overlay, false);
-            var b = new Bubble { Root = (RectTransform)go.transform };
-            b.Root.anchorMin = b.Root.anchorMax = Vector2.zero;
-            b.Root.pivot = new Vector2(0.5f, 0f);
-            var dark = new Color(0.06f, 0.06f, 0.08f, 0.9f);
-            b.Pointer = UiKit.NewImage(b.Root, "Pointe", dark);
-            b.Pointer.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            var bg = UiKit.NewImage(b.Root, "Fond", dark, UiKit.Rounded);
-            UiKit.Fill(bg.rectTransform);
-            b.Border = UiKit.NewImage(b.Root, "Bordure", BubbleFits, UiKit.Frame);
-            UiKit.Fill(b.Border.rectTransform);
-            b.Build = UiKit.NewImage(b.Root, "Carrure", new Color(1f, 1f, 1f, 0.9f), UiKit.Rounded);
-            b.Text = UiKit.NewText(b.Root, controls.Font, TextAnchor.MiddleLeft, Color.white);
-            b.Text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            b.Text.supportRichText = true;
-            return b;
-        }
-
-        private void ShowBubble(int index, Vector3 world, Client client)
-        {
-            while (_bubbles.Count <= index) _bubbles.Add(NewBubble());
-            var bubble = _bubbles[index];
-            var screen = _camera != null ? _camera.WorldToScreenPoint(world) : Vector3.back;
-            var visible = screen.z > 0f;
-            bubble.Root.gameObject.SetActive(visible);
-            if (!visible) return;
-            var h = Screen.height;
-            var font = Mathf.RoundToInt(h * Mathf.Clamp(0.7f / screen.z, 0.028f, 0.045f));
-            bubble.Text.fontSize = font;
-            // Destination en blanc, prix en jaune et en gras (« Étoudi, 500 ! »).
-            bubble.Text.text = $"{ShortName(client.DestinationStopId)}, <b><color=#FFD21A>{client.ProposedFare}</color></b> !";
-
-            var fit = CabinPlan.Fit(Street.Shift.Cabin, client);
-            bubble.Border.color = fit == SeatFit.Fits ? BubbleFits : fit == SeatFit.NeedsMove ? BubbleNeedsMove : BubbleNoRoom;
-
-            // Icône de carrure : un buste plus ou moins large, à gauche du texte.
-            var pad = font * 0.45f;
-            var iconH = font * 0.9f;
-            var iconW = iconH * CabinPlan.SilhouetteWidth(client.Corpulence) * 0.8f;
-            var iconSlot = iconH * 0.8f;
-            var textW = bubble.Text.preferredWidth;
-            var size = new Vector2(pad + iconSlot + pad * 0.6f + textW + pad, font * 1.6f);
-            var pointer = font * 0.45f;
-
-            var pos = new Vector2(screen.x, screen.y + pointer * 0.7f);
-            for (var guard = 0; guard < 10; guard++)
-            {
-                var r = new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y);
-                var overlap = false;
-                foreach (var p in _placed)
-                {
-                    if (!p.Overlaps(r)) continue;
-                    overlap = true;
-                    pos.y = p.yMax + 2f;
-                }
-                if (!overlap) { _placed.Add(r); break; }
-            }
-            bubble.Root.sizeDelta = size;
-            bubble.Root.anchoredPosition = pos;
-
-            var pr = bubble.Pointer.rectTransform;
-            pr.anchorMin = pr.anchorMax = new Vector2(0.5f, 0f);
-            pr.pivot = new Vector2(0.5f, 0.5f);
-            pr.sizeDelta = new Vector2(pointer, pointer);
-            pr.anchoredPosition = Vector2.zero;
-            // Seule la bulle la plus proche garde sa pointe : les autres sont empilées au-dessus.
-            bubble.Pointer.enabled = pos.y <= screen.y + pointer;
-
-            var ir = bubble.Build.rectTransform;
-            ir.anchorMin = ir.anchorMax = new Vector2(0f, 0.5f);
-            ir.pivot = new Vector2(0.5f, 0.5f);
-            ir.anchoredPosition = new Vector2(pad + iconSlot / 2f, 0f);
-            ir.sizeDelta = new Vector2(iconW, iconH);
-
-            var tr = bubble.Text.rectTransform;
-            tr.anchorMin = tr.anchorMax = new Vector2(0f, 0.5f);
-            tr.pivot = new Vector2(0f, 0.5f);
-            tr.anchoredPosition = new Vector2(pad + iconSlot + pad * 0.6f, 0f);
-            tr.sizeDelta = new Vector2(textW + 2f, size.y);
-        }
-
         private void UpdateHud()
         {
-            var h = Screen.height;
             var shift = Street.Shift;
-            UpdatePaymentPops();
-            _gauges.Update(shift, Calendar.HudLabel(Today), _revenue.Shown, !Street.DayFinished,
+            _hud.UpdatePaymentPops(PayFrom(), _gauges.RevenueScreenPoint, shift.Ledger.Revenue);
+            _gauges.Update(shift, Calendar.HudLabel(Today), _hud.RevenueShown, !Street.DayFinished,
                 Street.Reputation != null && Street.Reputation.Visible ? Street.Reputation.HudLabel : "");
-
-            var reminder = Street.DayFinished ? "" : HudGauges.EndOfDayReminder(shift.Clock, shift.Cabin.PassengerCount);
-            _endReminder.enabled = reminder.Length > 0;
-            _endReminder.text = reminder;
-            _endReminder.fontSize = Mathf.RoundToInt(h * 0.03f);
-            _endReminder.rectTransform.anchoredPosition = new Vector2(0f, h * 0.07f);
-            _endReminder.rectTransform.sizeDelta = new Vector2(Mathf.Max(h * 0.4f, Screen.width - h * 1.2f), h * 0.1f);
-
-            // Messages empilés sur deux lignes (le plus récent en haut), sous la consigne du tutoriel si elle est affichée.
-            var lines = _messageBuffer;
-            if (Street.DayFinished) lines.Clear();
-            else _messages.CopyVisible(Time.time, lines);
-            var top = _tutorialPanel.gameObject.activeSelf ? h * 0.42f : h * 0.36f;
-            for (var i = 0; i < _messageLines.Length; i++)
-            {
-                var line = _messageLines[i];
-                line.enabled = i < lines.Count;
-                _messagePanels[i].gameObject.SetActive(line.enabled);
-                if (!line.enabled) continue;
-                line.text = lines[i];
-                // Entre le plan des places (gauche) et le klaxon (droite) ; un message long rapetisse au lieu de déborder
-                // de l'écran (vu le 27/11 : le message d'accrochage sortait des deux côtés).
-                line.fontSize = Mathf.RoundToInt(h * (i == 0 ? 0.034f : 0.028f));
-                line.horizontalOverflow = HorizontalWrapMode.Wrap;
-                line.resizeTextForBestFit = true;
-                line.resizeTextMaxSize = line.fontSize;
-                line.resizeTextMinSize = Mathf.RoundToInt(h * 0.022f);
-                line.color = i == 0 ? Color.white : UiTheme.Muted;
-                var maxW = Mathf.Min(h * 1.3f, Screen.width - h * 0.9f);
-                var lineY = -(top + i * h * 0.075f);
-                line.rectTransform.anchoredPosition = new Vector2(0f, lineY);
-                line.rectTransform.sizeDelta = new Vector2(maxW - h * 0.05f, h * 0.065f);
-                var pr = _messagePanels[i].rectTransform;
-                pr.anchoredPosition = new Vector2(0f, lineY);
-                pr.sizeDelta = new Vector2(Mathf.Min(maxW, line.preferredWidth + h * 0.06f), h * 0.065f);
-            }
+            _hud.Update(Street, _tutorialPanel.gameObject.activeSelf);
         }
 
-        private void Toast(string text, float seconds = 3f) => _messages.Push(text, seconds, Time.time);
+        /// <summary>Point d'écran d'où jaillit le montant payé (au-dessus du taxi).</summary>
+        private Vector2 PayFrom() => _camera != null
+            ? (Vector2)_camera.WorldToScreenPoint(taxi.transform.position + Vector3.up * 2.2f)
+            : new Vector2(Screen.width / 2f, Screen.height / 2f);
 
-        /// <summary>Le montant payé jaillit du taxi en jaune, grossit, puis file vers le compteur de recette.</summary>
-        private void StartPaymentPop(int amount)
-        {
-            var t = NewText(TextAnchor.MiddleCenter);
-            t.text = $"+{Money(amount)}";
-            t.color = new Color(1f, 0.85f, 0.15f);
-            t.fontStyle = FontStyle.Bold;
-            var r = t.rectTransform;
-            r.anchorMin = r.anchorMax = Vector2.zero;
-            r.pivot = new Vector2(0.5f, 0.5f);
-            _pops.Add((t, Time.time, amount));
-            UpdatePaymentPops();
-        }
+        private void Toast(string text, float seconds = 3f) => _hud.Toast(text, seconds);
 
-        private void UpdatePaymentPops()
-        {
-            var h = Screen.height;
-            var from = _camera != null ? (Vector2)_camera.WorldToScreenPoint(taxi.transform.position + Vector3.up * 2.2f) : new Vector2(Screen.width / 2f, h / 2f);
-            var to = _gauges.RevenueScreenPoint;
-            for (var i = _pops.Count - 1; i >= 0; i--)
-            {
-                var (text, start, amount) = _pops[i];
-                var elapsed = Time.time - start;
-                if (PaymentPop.Arrived(elapsed))
-                {
-                    _revenue.SetTarget(_revenue.Target + amount);
-                    Destroy(text.gameObject);
-                    _pops.RemoveAt(i);
-                    continue;
-                }
-                PaymentPop.Sample(elapsed, out var scale, out var travel);
-                text.fontSize = Mathf.Max(1, Mathf.RoundToInt(h * 0.06f * scale));
-                text.rectTransform.sizeDelta = new Vector2(h * 0.6f, h * 0.1f);
-                text.rectTransform.anchoredPosition = Vector2.Lerp(from, to, travel);
-            }
-            // Recette changée sans animation (ex. tests) : le compteur la rattrape.
-            if (_pops.Count == 0 && _revenue.Target != Street.Shift.Ledger.Revenue) _revenue.SetTarget(Street.Shift.Ledger.Revenue);
-            _revenue.Step(Time.deltaTime);
-        }
+        private void StartPaymentPop(int amount) =>
+            _hud.StartPaymentPop(amount, PayFrom(), _gauges.RevenueScreenPoint, Street.Shift.Ledger.Revenue);
 
         private string ShortName(string stopId) => StopNames.Short(Street.FindStop(stopId)?.name ?? stopId);
 

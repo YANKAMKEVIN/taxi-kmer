@@ -7,7 +7,7 @@ PLATFORM=$1
 UNITY=${UNITY:-/Applications/Unity/Hub/Editor/6000.3.28f1/Unity.app/Contents/MacOS/Unity}
 XML=Logs/$(echo "$PLATFORM" | tr '[:upper:]' '[:lower:]').xml
 mkdir -p Logs
-ARGS=(-batchmode -projectPath . -runTests -testPlatform "$PLATFORM" -testResults "$XML" -logFile "Logs/$PLATFORM.log")
+ARGS=(-batchmode -muet -projectPath . -runTests -testPlatform "$PLATFORM" -testResults "$XML" -logFile "Logs/$PLATFORM.log")
 [[ $PLATFORM == EditMode ]] && ARGS=(-nographics "${ARGS[@]}")
 "$UNITY" "${ARGS[@]}"
 code=$?
