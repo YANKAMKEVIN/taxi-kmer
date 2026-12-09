@@ -60,6 +60,7 @@ namespace TaxiKmer.Core.DotnetTests
             ["dialogues.json"] = typeof(TaxiKmer.Core.Talk.DialogueConfig),
             ["road.json"] = typeof(TaxiKmer.Core.Road.RoadConfig),
             ["home.json"] = typeof(TaxiKmer.Core.Home.HomeConfig),
+            ["evening.json"] = typeof(TaxiKmer.Core.Home.EveningConfig),
             ["ride_types.json"] = typeof(RideTypesConfig),
             ["taxi_market.json"] = typeof(TaxiMarketConfig),
             ["radio.json"] = typeof(TaxiKmer.Core.Radio.RadioConfig),
@@ -572,6 +573,34 @@ namespace TaxiKmer.Core.DotnetTests
             Assert.That(r.damagedThreshold, Is.InRange(0f, 100f));
             Assert.AreEqual(r.otherDriverAtFault.Length, r.otherDriverAtFault.Select(o => o.id).Distinct().Count());
             Assert.IsTrue(r.otherDriverAtFault.Any(o => o.id == "fuit"), "Délit de fuite : feuille de route.");
+        }
+
+        [Test]
+        public void Evening_MatchesCodeDefaults_Coherent()
+        {
+            // La soirée à la maison (demande de Kevin du 09/12) : données = valeurs par défaut du code (une seule source de vérité).
+            var e = Load<TaxiKmer.Core.Home.EveningConfig>("evening.json");
+            Assert.AreEqual(JsonSerializer.Serialize(new TaxiKmer.Core.Home.EveningConfig(), Opts), JsonSerializer.Serialize(e, Opts));
+            Assert.IsTrue(e.enabled);
+            Assert.IsTrue(e.families.Any(f => f.id == e.startFamily));
+            Assert.IsTrue(e.rations.Any(r => r.id == e.defaultRation));
+            Assert.IsTrue(e.rations.Any(r => r.costPerPerson == 0), "Un repas gratuit (sauter) : on peut toujours finir la soirée.");
+            Assert.That(e.formeStart, Is.InRange(0, 100));
+            Assert.That(e.formeWeak, Is.InRange(0, e.formeStart));
+            Assert.That(e.sickness.chanceWhenWeak, Is.InRange(0f, 1f));
+            var known = new[] { "", "coupure", "ecole", "expulsion" };
+            foreach (var f in e.families)
+            {
+                Assert.GreaterOrEqual(f.adults, 1, f.id);
+                Assert.AreEqual(f.bills.Length, f.bills.Select(b => b.id).Distinct().Count(), f.id);
+                foreach (var b in f.bills)
+                {
+                    Assert.Greater(b.amount, 0, $"{f.id}/{b.id}");
+                    Assert.GreaterOrEqual(b.everyDays, 1);
+                    CollectionAssert.Contains(known, b.consequence, $"{f.id}/{b.id}");
+                    if (b.consequence.Length > 0) Assert.Greater(b.missedBeforeConsequence, 0, $"{f.id}/{b.id}");
+                }
+            }
         }
 
         [Test]

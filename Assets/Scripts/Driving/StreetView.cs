@@ -140,6 +140,7 @@ namespace TaxiKmer.Driving
             Save.street = this;
             Save.taxi = taxi;
             Save.Initialize(actualSeed, Load("Data/save", new SaveConfig()), Load("Data/owner", new Core.Career.OwnerConfig()));
+            Save.InitHome(Load("Data/evening", new Core.Home.EveningConfig()));
             // Calendrier : le jour de la semaine règle les clients et le trafic (dimanche plus calme, jours de marché).
             _calendar = new Calendar(Load("Data/calendar", new CalendarConfig()));
             Today = _calendar.For(Save.Career.DayNumber);
@@ -275,7 +276,7 @@ namespace TaxiKmer.Driving
             var pending = _menu.Screen == MenuScreen.Pause && !Street.DayFinished ? CurrentPendingChoices() : default; // seulement en pause (projection du taxi)
             if (_menu.Screen == MenuScreen.Settings && _qualityView != null) _menuView.QualityLabel = _qualityView.MenuLabel;
             ApplyMenu(_menuView.Update(Street.DayFinished ? MenuScreen.None : _menu.Screen, _settings, shift.Cabin.PassengerCount,
-                _police != null ? _police.Police.Papers.Summary(_police.Police.Day) : "", pending), pending);
+                _menu.Screen == MenuScreen.Pause ? PauseNote() : "", pending), pending);
             if (controls.PauseTriggered && !Street.DayFinished && _menu.Pause()) SetTimeStopped(true);
             controls.Locked = _menu.Frozen || _summaryView != null || (_police != null && _police.Active);
             // Écran titre (et ses réglages) : le jeu reste visible derrière, mais pas le HUD de conduite par-dessus.
@@ -405,6 +406,14 @@ namespace TaxiKmer.Driving
             AllocProbe.Mark("frise");
             _cabinView.Update(Street.Shift.Cabin, !Street.DayFinished);
             AllocProbe.Mark("places");
+        }
+
+        /// <summary>Sous le titre de la pause : le portefeuille (épargne, factures, famille), puis l'état des papiers.</summary>
+        private string PauseNote()
+        {
+            var wallet = Save.Home != null ? Save.Home.WalletLine(Save.Career.Savings, Save.Career.DayNumber) : "";
+            var papers = _police != null ? _police.Police.Papers.Summary(_police.Police.Day) : "";
+            return wallet.Length > 0 && papers.Length > 0 ? wallet + "\n" + papers : wallet + papers;
         }
 
         /// <summary>
@@ -693,11 +702,26 @@ namespace TaxiKmer.Driving
             if (_road != null) Save.Data.career.vehicleDamage = _road.Road.Car.Damage; // les dégâts passent d'un jour à l'autre
             var closure = Save.CloseDay();
             _summaryView = gameObject.AddComponent<DaySummaryView>();
+            if (Save.Home != null) _summaryView.GoHome = () => OpenHome(closure);
             var reputation = Street.Reputation != null && Street.Reputation.Visible
                 ? Core.Career.DriverReputation.SummaryLine(Street.Reputation.Config, Street.Summary.Reputation, Street.Summary.ReputationChange) : "";
             _summaryView.Show(Street.Summary, closure, Street.Shift.Clock.Display, controls.Font, Today.Name, reputation);
             _summaryView.NewCareerRequested += Save.StartNewCareer;
         }
+
+        /// <summary>Le soir à la maison, après le bilan (demande de Kevin du 09/12).</summary>
+        private bool OpenHome(Core.Career.DayClosure closure)
+        {
+            if (_homeView != null || Save.Home == null || Save.Home.Evicted) return false;
+            _homeView = gameObject.AddComponent<HomeEveningView>();
+            _homeView.Done += DaySummaryView.ReloadForNextDay; // expulsé : la sauvegarde est marquée finie, la partie suivante repart de zéro
+            _homeView.Show(Save, closure.DayNumber, closure.SavingsAfter - closure.SavingsBefore, controls.Font);
+            return true;
+        }
+
+        private HomeEveningView _homeView;
+        /// <summary>L'écran du soir à la maison (null avant).</summary>
+        public HomeEveningView HomeView => _homeView;
 
         /// <summary>L'écran de bilan (null tant que la journée n'est pas terminée).</summary>
         public DaySummaryView SummaryView => _summaryView;
