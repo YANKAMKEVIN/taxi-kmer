@@ -10,7 +10,7 @@ namespace TaxiKmer.Core.Save
     public static class SaveMigrations
     {
         /// <summary>Version écrite par ce jeu. À augmenter à chaque changement du contenu, avec son étape ci-dessous.</summary>
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
 
         public static void Upgrade(SaveData data, int fromVersion)
         {
@@ -61,6 +61,11 @@ namespace TaxiKmer.Core.Save
                     // échéance se renouvelle au début de la prochaine journée.
                     if (data.career != null) data.career.papers = Array.Empty<PaperDayData>();
                     break;
+                case 6:
+                    // Version 7 : la maison (soirée, factures, forme de la famille, demandée par Kevin le 09/12). Avant :
+                    // pas de maison, elle commence au prochain soir.
+                    if (data.career != null) data.career.home = new Home.HomeStateData();
+                    break;
             }
         }
 
@@ -70,6 +75,9 @@ namespace TaxiKmer.Core.Save
             if (data.career == null) data.career = new CareerData();
             if (data.career.history == null) data.career.history = Array.Empty<DayRecordData>();
             if (data.career.papers == null) data.career.papers = Array.Empty<PaperDayData>();
+            if (data.career.home == null) data.career.home = new Home.HomeStateData();
+            if (data.career.home.bills == null) data.career.home.bills = Array.Empty<Home.BillStateData>();
+            if (data.career.home.forme > 100) data.career.home.forme = 100;
             if (data.career.missedVersementDays == null) data.career.missedVersementDays = Array.Empty<int>();
             if (data.career.dayNumber < 1) data.career.dayNumber = 1;
             if (data.day == null) { data.day = new DayProgressData(); data.hasDayInProgress = false; }

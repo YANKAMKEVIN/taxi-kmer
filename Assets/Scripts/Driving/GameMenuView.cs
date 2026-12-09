@@ -135,15 +135,17 @@ namespace TaxiKmer.Driving
                 case MenuScreen.Pause:
                     _title.text = "Pause";
                     _subtitle.text = pauseNote ?? "";
-                    _subtitle.fontSize = Mathf.RoundToInt(h * 0.032f);
+                    // Portefeuille et papiers : jusqu'à deux lignes sous le titre (portefeuille demandé par Kevin le 09/12).
+                    _subtitle.fontSize = Mathf.RoundToInt(h * 0.028f);
+                    UiKit.PlaceTopCenter(_subtitle.rectTransform, h * 0.2f, Screen.width * 0.96f, h * 0.1f);
                     _primaryText.text = "Reprendre";
                     _secondaryText.text = "Réglages";
                     _tertiaryText.text = GameMenu.EndDayLabel(passengersOnBoard, pending);
                     _tertiaryText.fontSize = Mathf.RoundToInt(h * (pending.Any ? 0.03f : passengersOnBoard > 0 ? 0.036f : 0.045f));
                     _tertiary.color = pending.Any ? Grey : Red; // bouton grisé : il faut d'abord répondre au choix en attente
-                    UiKit.PlaceTopCenter(_primary.rectTransform, h * 0.3f, bw, bh);
-                    UiKit.PlaceTopCenter(_secondary.rectTransform, h * 0.46f, bw, bh);
-                    UiKit.PlaceTopCenter(_tertiary.rectTransform, h * 0.66f, bw, bh);
+                    UiKit.PlaceTopCenter(_primary.rectTransform, h * 0.32f, bw, bh);
+                    UiKit.PlaceTopCenter(_secondary.rectTransform, h * 0.47f, bw, bh);
+                    UiKit.PlaceTopCenter(_tertiary.rectTransform, h * 0.64f, bw, bh);
                     _info.text = "Clavier : " + KeyMap.Help();
                     _info.fontSize = Mathf.RoundToInt(h * 0.022f);
                     UiKit.PlaceTopCenter(_info.rectTransform, h * 0.8f, Screen.width * 0.96f, h * 0.18f);

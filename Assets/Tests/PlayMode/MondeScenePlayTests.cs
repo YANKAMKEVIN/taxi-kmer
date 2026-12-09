@@ -181,6 +181,61 @@ namespace TaxiKmer.PlayModeTests
         }
 
         [UnityTest]
+        public IEnumerator Monde_Evening_PayRent_Ration_Sleep_NextDay()
+        {
+            // Soirée à la maison (demande de Kevin du 09/12) : fin de semaine (jour 7), 10 000 FCFA d'épargne.
+            var data = new TaxiKmer.Core.Save.SaveData();
+            data.career.dayNumber = 7;
+            data.career.savings = 10000;
+            var store = new TaxiKmer.Core.Save.SaveStore(new FileSaveStorage(_saveDir), new JsonUtilitySaveSerializer());
+            Assert.IsTrue(store.Save(data, "2026-12-09T18:00:00Z"));
+
+            SceneManager.LoadScene("Monde");
+            yield return null;
+            yield return new WaitForSeconds(0.5f);
+            var view = Object.FindFirstObjectByType<StreetView>();
+            Assert.AreEqual(7, view.Save.Career.DayNumber);
+            Assert.IsNotNull(view.Save.Home, "Maison active (evening.json)");
+            view.Street.Shift.Clock.Advance(1e6f);
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(view.SummaryView);
+            var afterDay = view.Save.Career.Savings;
+            view.SummaryView.Next();
+            yield return null;
+            var home = view.HomeView;
+            Assert.IsNotNull(home, "Le bilan mène à la maison");
+            Assert.IsTrue(home.Visible);
+            Assert.IsFalse(view.SummaryView.Visible, "Le bilan se cache");
+            Assert.IsNotNull(GameObject.Find("Maison"));
+            Assert.AreEqual(2500 + 700 + 300 + 600, home.Home.BillsTotal(), "Fin de semaine : loyer, électricité, eau, école");
+
+            var canPayRent = afterDay >= 2500;
+            Assert.AreEqual(canPayRent, home.PayBill("loyer"));
+            Assert.AreEqual(canPayRent ? afterDay - 2500 : afterDay, view.Save.Career.Savings);
+            home.ChooseRation("rationner");
+            var beforeNight = view.Save.Career.Savings;
+            home.Sleep();
+            Assert.IsTrue(home.Slept);
+            var food = view.Save.Career.Savings;
+            Assert.LessOrEqual(food, beforeNight, "Le repas se paie");
+            yield return null;
+
+            home.Continue();
+            yield return null;
+            yield return new WaitForSeconds(0.5f);
+            var fresh = Object.FindFirstObjectByType<StreetView>();
+            Assert.AreNotSame(view, fresh);
+            Assert.AreEqual(8, fresh.Save.Career.DayNumber);
+            Assert.AreEqual(food, fresh.Save.Career.Savings, "L'épargne d'après la soirée est sauvegardée");
+            Assert.AreEqual("rationner", fresh.Save.Home.Ration.id, "Le repas choisi est gardé");
+            fresh.Save.Home.Begin(8);
+            var late = fresh.Save.Home.Bills();
+            Assert.IsTrue(late.Exists(b => b.Id == "electricite" && b.Arrears == 700), "Électricité impayée : en retard");
+            Assert.AreEqual(!canPayRent, late.Exists(b => b.Id == "loyer"));
+        }
+
+        [UnityTest]
         public IEnumerator Monde_EndOfDay_ShowsSummary_ThenNewDay()
         {
             SceneManager.LoadScene("Monde");

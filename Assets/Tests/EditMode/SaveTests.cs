@@ -214,7 +214,7 @@ namespace TaxiKmer.Core.Tests
             storage.Files[SaveStore.MainFile] = Serializer.ToJson(new SaveEnvelope { version = 5, checksum = SaveStore.Checksum(payload), payload = payload });
             var r = new SaveStore(storage, Serializer).Load();
             Assert.AreEqual(LoadStatus.Loaded, r.Status);
-            Assert.AreEqual(6, SaveMigrations.CurrentVersion);
+            Assert.GreaterOrEqual(SaveMigrations.CurrentVersion, 6);
             Assert.IsNotNull(r.Data.career.papers);
             Assert.IsEmpty(r.Data.career.papers);
             var police = new Police.PoliceConfig();
@@ -226,6 +226,43 @@ namespace TaxiKmer.Core.Tests
             Assert.AreEqual(1, done.Count);
             Assert.AreEqual(20 + 30 - 1, papers.LastValidDay("assurance"));
             Assert.AreEqual(3000 - 500, r.Data.career.savings);
+        }
+
+        [Test]
+        public void Version6File_UpgradesTo7_HomeStartsFresh()
+        {
+            // Version 7 (demande de Kevin du 09/12) : la maison. Avant : pas de maison, elle commence au prochain soir.
+            var payload = "{\"version\":6,\"career\":{\"dayNumber\":8,\"savings\":4200}}";
+            var storage = new MemoryStorage();
+            storage.Files[SaveStore.MainFile] = Serializer.ToJson(new SaveEnvelope { version = 6, checksum = SaveStore.Checksum(payload), payload = payload });
+            var r = new SaveStore(storage, Serializer).Load();
+            Assert.AreEqual(LoadStatus.Loaded, r.Status);
+            Assert.AreEqual(7, SaveMigrations.CurrentVersion);
+            Assert.IsNotNull(r.Data.career.home);
+            Assert.AreEqual(-1, r.Data.career.home.forme, "Forme de départ au prochain soir.");
+            Assert.IsEmpty(r.Data.career.home.bills);
+            Assert.AreEqual(4200, r.Data.career.savings);
+        }
+
+        [Test]
+        public void Home_SavedAndReloaded_RoundTrip()
+        {
+            var config = new Home.EveningConfig();
+            var home = new Home.HomeEvening(config);
+            home.Begin(7);
+            home.ChooseRation("rationner");
+            home.Sleep(0, s => 0, new System.Random(1)); // rien payé : les factures de la semaine passent en retard
+            var data = new SaveData();
+            data.career.home = home.Snapshot();
+            var storage = new MemoryStorage();
+            var store = new SaveStore(storage, Serializer);
+            Assert.IsTrue(store.Save(data, "2026-12-09T20:00:00Z"));
+            var back = store.Load().Data.career.home;
+            var again = new Home.HomeEvening(config, back);
+            Assert.AreEqual(home.Forme, again.Forme);
+            Assert.AreEqual("rationner", again.Ration.id);
+            again.Begin(8);
+            Assert.AreEqual(2500 + 700 + 300 + 600, again.BillsTotal(), "Les retards de la semaine sont toujours dus.");
         }
 
         [Test]

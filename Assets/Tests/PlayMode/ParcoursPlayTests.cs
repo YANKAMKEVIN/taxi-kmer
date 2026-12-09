@@ -155,6 +155,23 @@ namespace TaxiKmer.PlayModeTests
             yield return new WaitForSeconds(6f); // animation du bilan
             Shot("90_bilan");
             yield return Capture();
+            // Le soir à la maison (demande de Kevin du 09/12) : repas rationné, nuit, puis jour suivant.
+            for (var i = 0; i < 4 && view.HomeView == null; i++)
+            {
+                BotInput.Press(KeyAction.Action);
+                yield return new WaitForSeconds(1f);
+            }
+            Assert.IsNotNull(view.HomeView, "Le bilan mène à la maison");
+            Shot("92_maison");
+            yield return Capture();
+            view.HomeView.ChooseRation("rationner");
+            yield return null;
+            Shot("93_maison_rationner");
+            yield return Capture();
+            view.HomeView.Sleep();
+            yield return null;
+            Shot("94_nuit");
+            yield return Capture();
             for (var i = 0; i < 6 && SceneManager.GetActiveScene().isLoaded && Object.FindFirstObjectByType<StreetView>() == view; i++)
             {
                 BotInput.Press(KeyAction.Action);

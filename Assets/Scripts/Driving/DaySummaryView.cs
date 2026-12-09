@@ -27,6 +27,7 @@ namespace TaxiKmer.Driving
         private int[] _values = new int[0];
         private string[] _signs = new string[0];
         private Image _backdrop, _panelImage, _buttonImage, _stamp;
+        private GameObject _canvasGo;
         private Font _font;
         private DayClosure _closure;
         private SummaryReveal _reveal = new SummaryReveal();
@@ -36,6 +37,11 @@ namespace TaxiKmer.Driving
         public bool Fired { get; private set; }
         /// <summary>Le joueur demande une nouvelle carrière (après un renvoi), avant le rechargement de la scène.</summary>
         public event System.Action NewCareerRequested;
+        /// <summary>
+        /// Soirée à la maison (demande de Kevin du 09/12) : si présent, le bouton « Rentrer à la maison » l'appelle au
+        /// lieu de passer au jour suivant ; rend true si la maison s'ouvre (le bilan se cache alors). À poser avant Show.
+        /// </summary>
+        public System.Func<bool> GoHome;
 
         private static readonly Color Positive = new Color(0.45f, 0.9f, 0.45f);
         private static readonly Color Negative = new Color(1f, 0.45f, 0.4f);
@@ -58,7 +64,7 @@ namespace TaxiKmer.Driving
             _reveal = new SummaryReveal(_values.Length);
 
             Build();
-            _buttonLabel.text = Fired ? "Nouvelle carrière" : "Jour suivant";
+            _buttonLabel.text = Fired ? "Nouvelle carrière" : GoHome != null ? "Rentrer à la maison" : "Jour suivant";
             var dayName = string.IsNullOrEmpty(weekday) ? "" : $" ({weekday})";
             _title.text = $"Bilan du jour {c.DayNumber}{dayName} — {clock}";
             for (var i = 0; i < _labels.Length; i++) _labels[i].text = labels[i];
@@ -124,20 +130,40 @@ namespace TaxiKmer.Driving
                 if (pressed || tappedAnywhere) _reveal.Finish();
                 return;
             }
-            if (pressed) NewDay();
+            if (pressed) Next();
+        }
+
+        /// <summary>Le bouton : à la maison s'il y en a une, sinon jour suivant.</summary>
+        public void Next()
+        {
+            if (!Fired && GoHome != null && GoHome())
+            {
+                Visible = false;
+                _canvasGo.SetActive(false);
+                enabled = false;
+                return;
+            }
+            NewDay();
         }
 
         /// <summary>Jour suivant (la carrière est déjà sauvegardée) ou nouvelle carrière après un renvoi : on recharge la scène.</summary>
         public void NewDay()
         {
-            StreetView.TitleDone = true; // la journée suivante repart directement au volant
             if (Fired) NewCareerRequested?.Invoke();
+            ReloadForNextDay();
+        }
+
+        /// <summary>Recharge la scène pour la journée suivante (la carrière est déjà sauvegardée).</summary>
+        public static void ReloadForNextDay()
+        {
+            StreetView.TitleDone = true; // la journée suivante repart directement au volant
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         private void Build()
         {
             var canvasGo = new GameObject("Bilan", typeof(Canvas));
+            _canvasGo = canvasGo;
             canvasGo.transform.SetParent(transform, false);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

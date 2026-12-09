@@ -1,0 +1,28 @@
+{
+    "_note": "La soirée à la maison (demande de Kevin du 09/12 : rationner, payer les factures, l'électricité, gérer ses dépenses ; docs/tech/jalon-07.md). Valeurs par défaut de Claude, à valider par Kevin, réglées sur l'économie du jeu (une journée laisse environ 1 000 à 1 800 FCFA après le versement). families : bills dues le soir des jours multiples de everyDays (7 = chaque fin de semaine), perChild = par enfant ; missedBeforeConsequence = échéances impayées avant la conséquence (coupure, ecole, expulsion = fin de partie), formePerEvening = forme perdue chaque soir tant qu'elle dure. rations : coût par personne du foyer et effet sur la forme de la famille (0 à 100). sickness : chance par soir quand la forme est sous formeWeak, soins payés même à crédit.",
+    "enabled": true,
+    "startFamily": "famille",
+    "families": [
+        { "id": "famille", "name": "En couple, deux enfants", "adults": 2, "children": 2, "bills": [
+            { "id": "loyer", "label": "Loyer", "amount": 2500, "everyDays": 7, "perChild": false, "missedBeforeConsequence": 3, "consequence": "expulsion", "consequenceText": "Trois loyers impayés : le bailleur vous met dehors. La famille repart au village.", "formePerEvening": 0 },
+            { "id": "electricite", "label": "Électricité", "amount": 700, "everyDays": 7, "perChild": false, "missedBeforeConsequence": 2, "consequence": "coupure", "consequenceText": "Deux factures impayées : le courant est coupé à la maison.", "formePerEvening": 3 },
+            { "id": "eau", "label": "Eau", "amount": 300, "everyDays": 7, "perChild": false, "missedBeforeConsequence": 2, "consequence": "coupure", "consequenceText": "Deux factures impayées : plus d'eau au robinet, il faut aller à la borne fontaine.", "formePerEvening": 2 },
+            { "id": "ecole", "label": "École des enfants", "amount": 300, "everyDays": 7, "perChild": true, "missedBeforeConsequence": 3, "consequence": "ecole", "consequenceText": "Trois semaines impayées : les enfants sont renvoyés de l'école.", "formePerEvening": 3 }
+        ] },
+        { "id": "celibataire", "name": "Célibataire", "adults": 1, "children": 0, "bills": [
+            { "id": "loyer", "label": "Loyer", "amount": 1500, "everyDays": 7, "perChild": false, "missedBeforeConsequence": 3, "consequence": "expulsion", "consequenceText": "Trois loyers impayés : le bailleur te met dehors. Tu repars au village.", "formePerEvening": 0 },
+            { "id": "electricite", "label": "Électricité", "amount": 400, "everyDays": 7, "perChild": false, "missedBeforeConsequence": 2, "consequence": "coupure", "consequenceText": "Deux factures impayées : le courant est coupé.", "formePerEvening": 2 },
+            { "id": "eau", "label": "Eau", "amount": 200, "everyDays": 7, "perChild": false, "missedBeforeConsequence": 2, "consequence": "coupure", "consequenceText": "Deux factures impayées : plus d'eau au robinet.", "formePerEvening": 2 }
+        ] }
+    ],
+    "rations": [
+        { "id": "bien", "label": "Bien manger", "costPerPerson": 250, "forme": 6 },
+        { "id": "normal", "label": "Repas normal", "costPerPerson": 120, "forme": 2 },
+        { "id": "rationner", "label": "Rationner", "costPerPerson": 60, "forme": -4 },
+        { "id": "sauter", "label": "Sauter le repas", "costPerPerson": 0, "forme": -12 }
+    ],
+    "defaultRation": "normal",
+    "formeStart": 70,
+    "formeWeak": 30,
+    "sickness": { "chanceWhenWeak": 0.3, "cost": 2500, "text": "Un enfant est tombé malade : dispensaire et médicaments.", "formeAfterCare": 5 }
+}

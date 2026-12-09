@@ -49,6 +49,8 @@ namespace TaxiKmer.Core.Save
         /// de Kevin du 21/11). Vide : papiers du début de carrière (police.json → startDaysLeft).
         /// </summary>
         public PaperDayData[] papers = Array.Empty<PaperDayData>();
+        /// <summary>La maison (version 7) : famille, forme, factures en retard, repas du dernier soir.</summary>
+        public Home.HomeStateData home = new Home.HomeStateData();
         public DayRecordData[] history = Array.Empty<DayRecordData>();
     }
 

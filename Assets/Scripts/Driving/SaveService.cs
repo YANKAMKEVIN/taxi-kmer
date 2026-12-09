@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using TaxiKmer.Core.Career;
+using TaxiKmer.Core.Home;
 using TaxiKmer.Core.Police;
 using TaxiKmer.Core.Rides;
 using TaxiKmer.Core.Save;
@@ -90,6 +91,10 @@ namespace TaxiKmer.Driving
         /// <summary>Le joueur avait été renvoyé : une nouvelle carrière a commencé à ce lancement.</summary>
         public bool StartedNewCareer { get; private set; }
 
+        /// <summary>La maison (soirée, factures, forme de la famille) ; null si coupée dans evening.json.</summary>
+        public HomeEvening Home { get; private set; }
+        private EveningConfig _evening;
+
         /// <summary>Dernières données de la session : si le disque est inaccessible, la carrière continue en mémoire.</summary>
         private static SaveData s_lastData;
 
@@ -172,11 +177,32 @@ namespace TaxiKmer.Driving
             return papers;
         }
 
+        /// <summary>Charge la maison de la carrière (appelé par StreetView après <see cref="Initialize"/>).</summary>
+        public void InitHome(EveningConfig config)
+        {
+            _evening = config;
+            Home = config != null && config.enabled ? new HomeEvening(config, Data.career.home) : null;
+        }
+
+        /// <summary>
+        /// Enregistre la maison et l'épargne après un paiement ou la nuit. Expulsé : la carrière est finie, la prochaine
+        /// partie en recommence une (comme après un renvoi).
+        /// </summary>
+        public void SaveHome()
+        {
+            if (Home == null) return;
+            Data.career.home = Home.Snapshot();
+            Data.career.savings = Career.Savings;
+            if (Home.Evicted) Data.career.fired = true;
+            Write();
+        }
+
         /// <summary>Nouvelle carrière après un renvoi : la sauvegarde repart de zéro (l'ancienne reste en copie de secours).</summary>
         public void StartNewCareer()
         {
             Data = new SaveData();
             Career = SaveSnapshot.LoadCareer(Data, _owner);
+            InitHome(_evening);
             Write();
         }
 
