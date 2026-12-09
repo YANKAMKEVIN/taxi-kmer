@@ -27,6 +27,7 @@ namespace TaxiKmer.Driving
         private int[] _values = new int[0];
         private string[] _signs = new string[0];
         private Image _backdrop, _panelImage, _buttonImage, _stamp;
+        private GameObject _canvasGo;
         private Font _font;
         private DayClosure _closure;
         private SummaryReveal _reveal = new SummaryReveal();
@@ -138,7 +139,7 @@ namespace TaxiKmer.Driving
             if (!Fired && GoHome != null && GoHome())
             {
                 Visible = false;
-                _backdrop.canvas.gameObject.SetActive(false);
+                _canvasGo.SetActive(false);
                 enabled = false;
                 return;
             }
@@ -162,6 +163,7 @@ namespace TaxiKmer.Driving
         private void Build()
         {
             var canvasGo = new GameObject("Bilan", typeof(Canvas));
+            _canvasGo = canvasGo;
             canvasGo.transform.SetParent(transform, false);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
