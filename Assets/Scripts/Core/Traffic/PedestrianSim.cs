@@ -129,8 +129,9 @@ namespace TaxiKmer.Core.Traffic
         public bool SafeToCross(Pedestrian ped, PlayerCar player, IReadOnlyList<TrafficVehicle> vehicles)
         {
             if (vehicles != null)
-                foreach (var v in vehicles)
+                for (var vi = 0; vi < vehicles.Count; vi++)
                 {
+                    var v = vehicles[vi];
                     var stopping = v.Speed * v.Speed / (2f * BrakingDecel) + v.Speed * 1f + 5f;
                     if (Threatens(ped.X, ped.Z, v.X, v.Z, v.DirX, v.DirZ, stopping, 8f)) return false;
                 }

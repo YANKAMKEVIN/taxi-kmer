@@ -19,9 +19,9 @@ namespace TaxiKmer.Core.Traffic
 
         public float Length { get; }
         /// <summary>Carrefours avec une rue latérale à droite, par distance croissante.</summary>
-        public IReadOnlyList<Junction> Junctions { get; }
+        public Junction[] Junctions { get; } // tableau : foreach sans allocation (boucle chaude du trafic)
         /// <summary>Feux tricolores de ce sens, par distance croissante.</summary>
-        public IReadOnlyList<PathLight> Lights { get; }
+        public PathLight[] Lights { get; }
 
         public TrafficPath(float[] xz, int[] twoWay = null, IReadOnlyList<Junction> junctions = null,
             IReadOnlyList<PathLight> lights = null)
@@ -31,9 +31,17 @@ namespace TaxiKmer.Core.Traffic
             _cum = WorldGeometry.CumulativeLengths(xz);
             _twoWay = twoWay ?? Array.Empty<int>();
             Length = _cum[_cum.Length - 1];
-            Junctions = junctions ?? Array.Empty<Junction>();
-            Lights = lights ?? Array.Empty<PathLight>();
+            Junctions = CopyOf(junctions);
+            Lights = CopyOf(lights);
             BuildGrid();
+        }
+
+        private static T[] CopyOf<T>(IReadOnlyList<T> items)
+        {
+            if (items == null || items.Count == 0) return Array.Empty<T>();
+            var copy = new T[items.Count];
+            for (var i = 0; i < copy.Length; i++) copy[i] = items[i];
+            return copy;
         }
 
         private static long CellKey(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
