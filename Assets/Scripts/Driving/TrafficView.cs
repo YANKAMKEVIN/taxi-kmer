@@ -151,7 +151,7 @@ namespace TaxiKmer.Driving
                     {
                         // La peinture est le premier matériau de la carrosserie (les autres : vitres, garnitures…).
                         var mats = body.Paint.sharedMaterials;
-                        mats[0] = MaterialFor(paint);
+                        mats[0] = VehicleModels.Glossy(MaterialFor(paint), VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic);
                         body.Paint.sharedMaterials = mats;
                     }
                     if (body.Shirt != null)
@@ -215,8 +215,8 @@ namespace TaxiKmer.Driving
                 // Vrai modèle 3D de berline (Blender) : carrosserie, habitacle, roues séparées qui tournent avec la vitesse.
                 Material Pick(string n) => n switch
                 {
-                    "Paint" => MaterialFor(Color.white),
-                    "Glass" => MaterialFor(Glass),
+                    "Paint" => VehicleModels.Glossy(MaterialFor(Color.white), VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic),
+                    "Glass" => VehicleModels.Glossy(MaterialFor(Glass), VehicleModels.GlassSmoothness, VehicleModels.GlassMetallic),
                     "Trim" => MaterialFor(new Color(0.08f, 0.08f, 0.09f)),
                     "Headlight" => MaterialFor(new Color(0.95f, 0.93f, 0.85f)),
                     "Taillight" => MaterialFor(new Color(0.7f, 0.08f, 0.06f)),

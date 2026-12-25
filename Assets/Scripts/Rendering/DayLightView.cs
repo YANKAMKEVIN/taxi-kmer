@@ -31,6 +31,7 @@ namespace TaxiKmer.Rendering
         private Bloom _bloom;
         private Material _sky;
         private string _qualityName = "";
+        private float _nextReflection;
 
         /// <summary>Chaque scène qui a un « Soleil » reçoit la lumière du jour (Monde, et le jour suivant qui la recharge).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -65,6 +66,9 @@ namespace TaxiKmer.Rendering
             }
             RenderSettings.sun = sun;
             RenderSettings.ambientMode = AmbientMode.Trilight;
+            // Reflets du ciel sur la peinture et les vitres (matériaux brillants) : sonde par défaut tirée du ciel.
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            RenderSettings.reflectionIntensity = 1f;
             if (RenderSettings.skybox != null)
             {
                 _sky = new Material(RenderSettings.skybox) { name = "Ciel de Yaoundé" };
@@ -129,6 +133,12 @@ namespace TaxiKmer.Rendering
                 if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1.6f, 1.05f, s.SkyBrightness));
             }
             _color.postExposure.value = s.Exposure;
+            // Le ciel change avec l'heure : on rafraîchit les reflets de temps en temps (coût d'un petit cube de ciel).
+            if (Time.unscaledTime >= _nextReflection)
+            {
+                _nextReflection = Time.unscaledTime + 6f;
+                DynamicGI.UpdateEnvironment();
+            }
 
             // Post-traitement selon la qualité : rien en Bas, sans halo en Moyen, complet en Haut.
             var quality = QualitySettings.names.Length > 0 ? QualitySettings.names[QualitySettings.GetQualityLevel()] : "";

@@ -23,9 +23,15 @@ namespace TaxiKmer.PlayModeTests
             Directory.CreateDirectory(dir);
             SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-vues-" + System.Guid.NewGuid());
             StreetView.TitleDone = true;
+            PlayerPrefs.DeleteKey(ChaseCamera.PrefKey); // vue extérieure
             SceneManager.LoadScene("Monde");
             yield return null;
             yield return new WaitForSeconds(6f);
+            // TAXI_AVANCE : secondes réelles de journée à faire passer avant la prise (750 s ≈ 11 h, plein jour).
+            var advance = float.TryParse(System.Environment.GetEnvironmentVariable("TAXI_AVANCE"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : 0f;
+            if (advance > 0f) Object.FindFirstObjectByType<StreetView>().Street.Shift.Clock.Advance(advance);
+            yield return new WaitForSeconds(1f);
             var taxi = Object.FindFirstObjectByType<TaxiCar>();
             var cam = Camera.main;
             Shoot(cam, Path.Combine(dir, tag + "_conduite.png"));

@@ -46,8 +46,42 @@ namespace TaxiKmer.Driving
 
         private static int Key(int corpulence, bool dress) => corpulence * 2 + (dress ? 1 : 0);
 
+        // Modèles 3D (Blender, tools/art/blender/people.py) : Body_<corpulence>_<robe>, Leg_<corpulence>_<robe>.
+        private static bool s_modelsLoaded;
+        private static readonly Dictionary<string, Mesh> ModelMeshes = new Dictionary<string, Mesh>();
+        private static readonly Dictionary<string, string[]> ModelMaterials = new Dictionary<string, string[]>();
+
+        private static void LoadModels()
+        {
+            if (s_modelsLoaded) return;
+            s_modelsLoaded = true;
+            var prefab = Resources.Load<GameObject>("Models/People/people");
+            if (prefab == null) return;
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>())
+            {
+                ModelMeshes[mf.name] = mf.sharedMesh;
+                var mats = mf.GetComponent<MeshRenderer>().sharedMaterials;
+                var names = new string[mats.Length];
+                for (var i = 0; i < mats.Length; i++) names[i] = mats[i] != null ? mats[i].name : "";
+                ModelMaterials[mf.name] = names;
+            }
+        }
+
+        private static string ModelName(string kind, int corpulence, bool dress) => $"{kind}_{corpulence}_{(dress ? 1 : 0)}";
+
+        /// <summary>Matériaux d'un maillage modélisé, dans l'ordre de ses sous-maillages (repérés par leur nom).</summary>
+        private static Material[] ModelMats(string meshName, Material skin, Material top, Material bottom, Material dark)
+        {
+            var names = ModelMaterials[meshName];
+            var r = new Material[names.Length];
+            for (var i = 0; i < r.Length; i++) r[i] = names[i] == "Skin" ? skin : names[i] == "Top" ? top : names[i] == "Bottom" ? bottom : dark;
+            return r;
+        }
+
         public static Mesh Body(int corpulence, bool dress)
         {
+            LoadModels();
+            if (ModelMeshes.TryGetValue(ModelName("Body", corpulence, dress), out var model)) return model;
             var k = Key(corpulence, dress);
             if (!Bodies.TryGetValue(k, out var m)) Bodies[k] = m = VehicleMeshes.ToMesh($"Silhouette {k}", PersonBuilder.Body(corpulence, dress), 4);
             return m;
@@ -55,6 +89,8 @@ namespace TaxiKmer.Driving
 
         public static Mesh Leg(int corpulence, bool dress)
         {
+            LoadModels();
+            if (ModelMeshes.TryGetValue(ModelName("Leg", corpulence, dress), out var model)) return model;
             var k = Key(corpulence, dress);
             if (!Legs.TryGetValue(k, out var m)) Legs[k] = m = VehicleMeshes.ToMesh($"Jambe {k}", PersonBuilder.Leg(corpulence, dress), 4);
             return m;
@@ -92,8 +128,17 @@ namespace TaxiKmer.Driving
             var skin = material(Skins[(look / 3) % Skins.Length]);
             var bottom = material(dress ? Wax[(look / 2) % Wax.Length] : Bottoms[(look / 5) % Bottoms.Length]);
             var mats = new[] { skin, material(top), bottom, material(Hair) };
-            p.Body.sharedMaterials = mats;
-            p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = mats;
+            LoadModels();
+            if (ModelMaterials.ContainsKey(ModelName("Body", corpulence, dress)))
+            {
+                p.Body.sharedMaterials = ModelMats(ModelName("Body", corpulence, dress), mats[0], mats[1], mats[2], mats[3]);
+                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(ModelName("Leg", corpulence, dress), mats[0], mats[1], mats[2], mats[3]);
+            }
+            else
+            {
+                p.Body.sharedMaterials = mats;
+                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = mats;
+            }
             var legX = corpulence == 2 ? 0.13f : corpulence == 0 ? 0.08f : 0.1f;
             p.LegL.localPosition = new Vector3(-legX, PersonBuilder.HipHeight, 0f);
             p.LegR.localPosition = new Vector3(legX, PersonBuilder.HipHeight, 0f);

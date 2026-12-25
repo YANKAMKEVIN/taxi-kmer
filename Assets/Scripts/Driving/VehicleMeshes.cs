@@ -80,8 +80,8 @@ namespace TaxiKmer.Driving
                 // Vrai modèle 3D (Blender) : carrosserie complète avec habitacle, roues séparées qui tournent.
                 Material Pick(string n) => n switch
                 {
-                    "Paint" => paint,
-                    "Glass" => glass ?? paint,
+                    "Paint" => VehicleModels.Glossy(paint, VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic),
+                    "Glass" => VehicleModels.Glossy(glass ?? paint, VehicleModels.GlassSmoothness, VehicleModels.GlassMetallic),
                     "Trim" => trim ?? paint,
                     "Headlight" => head ?? paint,
                     "Taillight" => tail ?? paint,

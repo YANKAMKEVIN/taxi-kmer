@@ -11,7 +11,8 @@ namespace TaxiKmer.EditorTools
         {
             AssetDatabase.Refresh();
             var sb = new StringBuilder();
-            var prefab = Resources.Load<GameObject>("Models/Vehicles/taxi_corolla");
+            var path = System.Environment.GetEnvironmentVariable("MODEL_PATH") ?? "Models/Vehicles/taxi_corolla";
+            var prefab = Resources.Load<GameObject>(path);
             sb.AppendLine("prefab : " + (prefab != null));
             if (prefab != null)
                 foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>())

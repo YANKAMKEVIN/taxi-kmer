@@ -79,6 +79,17 @@ namespace TaxiKmer.Driving
             return m;
         }
 
+        /// <summary>Rend un matériau brillant (peinture vernie, vitres qui reflètent le ciel) ; sans effet s'il n'a pas ces propriétés.</summary>
+        public static Material Glossy(Material m, float smoothness, float metallic)
+        {
+            if (m == null) return null;
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            return m;
+        }
+
+        public const float PaintSmoothness = 0.82f, PaintMetallic = 0.3f, GlassSmoothness = 0.96f, GlassMetallic = 0.85f;
+
         public static Color InteriorColor => new Color(0.16f, 0.14f, 0.12f);
         public static Color RimColor => new Color(0.62f, 0.63f, 0.65f);
     }
