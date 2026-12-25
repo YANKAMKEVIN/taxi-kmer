@@ -53,6 +53,9 @@ namespace TaxiKmer.Driving
             public Renderer Paint;
             public Renderer Shirt;
             public VehicleKind Kind;
+            /// <summary>Pivots de roue (berline modélisée) : tournent selon la vitesse.</summary>
+            public List<Transform> Wheels;
+            public float SpinDegrees;
             /// <summary>Mototaxi : passager assis derrière le conducteur (affiché s'il en a un).</summary>
             public GameObject Passenger;
             /// <summary>Piéton : silhouette habillée, jambes qui se balancent.</summary>
@@ -159,6 +162,12 @@ namespace TaxiKmer.Driving
                     }
                 }
                 if (body.Passenger != null && body.Passenger.activeSelf != v.Passengers > 0) body.Passenger.SetActive(v.Passengers > 0);
+                if (body.Wheels != null && body.Wheels.Count > 0)
+                {
+                    body.SpinDegrees = Mathf.Repeat(body.SpinDegrees + v.Speed * Time.deltaTime / VehicleModels.WheelRadius * Mathf.Rad2Deg, 360f);
+                    var spin = Quaternion.Euler(body.SpinDegrees, 0f, 0f);
+                    foreach (var hub in body.Wheels) hub.localRotation = spin;
+                }
                 var dir = new Vector3(v.DirX, 0f, v.DirZ);
                 body.Root.transform.SetPositionAndRotation(new Vector3(v.X, 0f, v.Z),
                     dir.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(dir, Vector3.up) : body.Root.transform.rotation);
@@ -197,20 +206,56 @@ namespace TaxiKmer.Driving
         {
             var root = new GameObject(kind == VehicleKind.Taxi ? "Taxi concurrent" : "Voiture");
             root.transform.SetParent(transform, false);
-            // Carrosserie de berline partagée (Core/World/CarBodyBuilder) : peinture, vitres, garnitures, phares, feux, pneus.
             var shape = new GameObject("Carrosserie");
             shape.transform.SetParent(root.transform, false);
-            shape.AddComponent<MeshFilter>().sharedMesh = VehicleMeshes.TrafficSedan;
-            var paint = shape.AddComponent<MeshRenderer>();
-            paint.sharedMaterials = new[]
+            var wheels = new List<Transform>();
+            MeshRenderer paint;
+            if (VehicleModels.Available)
             {
-                MaterialFor(Color.white), MaterialFor(Glass), MaterialFor(new Color(0.08f, 0.08f, 0.09f)),
-                MaterialFor(new Color(0.95f, 0.93f, 0.85f)), MaterialFor(new Color(0.7f, 0.08f, 0.06f)), MaterialFor(Rubber),
-            };
+                // Vrai modèle 3D de berline (Blender) : carrosserie, habitacle, roues séparées qui tournent avec la vitesse.
+                Material Pick(string n) => n switch
+                {
+                    "Paint" => MaterialFor(Color.white),
+                    "Glass" => MaterialFor(Glass),
+                    "Trim" => MaterialFor(new Color(0.08f, 0.08f, 0.09f)),
+                    "Headlight" => MaterialFor(new Color(0.95f, 0.93f, 0.85f)),
+                    "Taillight" => MaterialFor(new Color(0.7f, 0.08f, 0.06f)),
+                    "Interior" => MaterialFor(VehicleModels.InteriorColor),
+                    "Rim" => MaterialFor(VehicleModels.RimColor),
+                    _ => MaterialFor(Rubber),
+                };
+                shape.AddComponent<MeshFilter>().sharedMesh = VehicleModels.Body;
+                paint = shape.AddComponent<MeshRenderer>();
+                paint.sharedMaterials = VehicleModels.Resolve(VehicleModels.BodyMaterialNames, Pick);
+                var wheelMaterials = VehicleModels.Resolve(VehicleModels.WheelMaterialNames, Pick);
+                foreach (var front in new[] { 1f, -1f })
+                    foreach (var side in new[] { -1f, 1f })
+                    {
+                        var hub = new GameObject("Roue").transform; // pivote autour de l'axe (x) selon la distance parcourue
+                        hub.SetParent(root.transform, false);
+                        hub.localPosition = new Vector3(side * 0.74f, VehicleModels.WheelRadius, front > 0 ? 1.35f : -1.25f);
+                        var mesh = new GameObject("Roue 3D");
+                        mesh.transform.SetParent(hub, false);
+                        mesh.transform.localRotation = TaxiCar.WheelVisualRotation; // maillage dont l'axe est y
+                        mesh.AddComponent<MeshFilter>().sharedMesh = VehicleModels.Wheel(side < 0);
+                        mesh.AddComponent<MeshRenderer>().sharedMaterials = wheelMaterials;
+                        wheels.Add(hub);
+                    }
+            }
+            else
+            {
+                shape.AddComponent<MeshFilter>().sharedMesh = VehicleMeshes.TrafficSedan;
+                paint = shape.AddComponent<MeshRenderer>();
+                paint.sharedMaterials = new[]
+                {
+                    MaterialFor(Color.white), MaterialFor(Glass), MaterialFor(new Color(0.08f, 0.08f, 0.09f)),
+                    MaterialFor(new Color(0.95f, 0.93f, 0.85f)), MaterialFor(new Color(0.7f, 0.08f, 0.06f)), MaterialFor(Rubber),
+                };
+            }
             // Taxis de Yaoundé (photos de référence) : pas d'enseigne sur le toit, mais baguette sombre et pastille numérotée.
-            Decorate(root.transform, 4.3f, 1.74f, kind == VehicleKind.Taxi, _decorated++);
+            Decorate(root.transform, VehicleModels.Available ? 4.5f : 4.3f, 1.74f, kind == VehicleKind.Taxi, _decorated++);
             AddKinematicBox(root, new Vector3(0f, 0.75f, 0f), new Vector3(1.74f, 1.3f, 4.3f));
-            return new Body { Root = root, Paint = paint, Kind = kind };
+            return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels };
         }
 
         /// <summary>Mototaxi : moto sombre, conducteur assis (chemise de couleur). Origine au sol, avant = +z.</summary>

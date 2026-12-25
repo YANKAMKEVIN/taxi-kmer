@@ -75,8 +75,56 @@ namespace TaxiKmer.Driving
             if (paint == null) return; // pas un taxi de TaxiFactory
             var go = new GameObject("Carrosserie");
             go.transform.SetParent(root, false);
+            if (VehicleModels.Available)
+            {
+                // Vrai modèle 3D (Blender) : carrosserie complète avec habitacle, roues séparées qui tournent.
+                Material Pick(string n) => n switch
+                {
+                    "Paint" => paint,
+                    "Glass" => glass ?? paint,
+                    "Trim" => trim ?? paint,
+                    "Headlight" => head ?? paint,
+                    "Taillight" => tail ?? paint,
+                    "Interior" => VehicleModels.Derived(paint, "Habitacle", VehicleModels.InteriorColor, 0.1f),
+                    "Rim" => VehicleModels.Derived(paint, "Jante", VehicleModels.RimColor, 0.5f, 0.6f),
+                    _ => VehicleModels.Derived(paint, "Gomme", new Color(0.04f, 0.04f, 0.04f), 0.05f),
+                };
+                go.AddComponent<MeshFilter>().sharedMesh = VehicleModels.Body;
+                go.AddComponent<MeshRenderer>().sharedMaterials = VehicleModels.Resolve(VehicleModels.BodyMaterialNames, Pick);
+                return;
+            }
             go.AddComponent<MeshFilter>().sharedMesh = PlayerBody;
             go.AddComponent<MeshRenderer>().sharedMaterials = new[] { paint, glass ?? paint, trim ?? paint, head ?? paint, tail ?? paint };
+        }
+
+        /// <summary>
+        /// Roues du modèle 3D à la place des cylindres (à appeler une fois les roues déclarées, donc au démarrage) : des
+        /// visuels sans échelle, auxquels <see cref="TaxiCar"/> donne la pose du WheelCollider (axe de roue = y du maillage).
+        /// </summary>
+        public static void DressPlayerWheels(TaxiCar car)
+        {
+            if (!VehicleModels.Available) return;
+            var body = car.transform.Find("Carrosserie");
+            var bodyRenderer = body != null ? body.GetComponent<MeshRenderer>() : null;
+            if (bodyRenderer == null || bodyRenderer.sharedMaterials.Length == 0) return;
+            var paint = bodyRenderer.sharedMaterials[0];
+            Material Pick(string n) => n == "Rim" ? VehicleModels.Derived(paint, "Jante", VehicleModels.RimColor, 0.5f, 0.6f)
+                : n == "Trim" ? VehicleModels.Derived(paint, "Boulon", new Color(0.08f, 0.08f, 0.09f), 0.3f, 0.3f)
+                : VehicleModels.Derived(paint, "Gomme", new Color(0.04f, 0.04f, 0.04f), 0.05f);
+            for (var i = 0; i < car.wheels.Length; i++)
+            {
+                var w = car.wheels[i];
+                if (w.visual == null || w.visual.name.StartsWith("Roue 3D")) continue;
+                var oldRenderer = w.visual.GetComponent<MeshRenderer>();
+                if (oldRenderer != null) oldRenderer.enabled = false;
+                var rig = new GameObject("Roue 3D " + (w.front ? "avant " : "arrière ") + (w.left ? "gauche" : "droite")).transform;
+                rig.SetParent(car.transform, false);
+                rig.position = w.visual.position;
+                rig.gameObject.AddComponent<MeshFilter>().sharedMesh = VehicleModels.Wheel(w.left);
+                rig.gameObject.AddComponent<MeshRenderer>().sharedMaterials = VehicleModels.Resolve(VehicleModels.WheelMaterialNames, Pick);
+                w.visual = rig;
+                car.wheels[i] = w;
+            }
         }
     }
 }
