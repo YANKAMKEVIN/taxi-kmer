@@ -62,7 +62,9 @@ namespace TaxiKmer.Core.Traffic
         {
             _spots.Clear();
             if (_street != null && !_street.DayFinished)
-                foreach (var c in _street.Waiting)
+                for (var wi = 0; wi < _street.Waiting.Count; wi++)
+                {
+                    var c = _street.Waiting[wi];
                     _spots.Add(new ClientSpot
                     {
                         Key = c,
@@ -70,13 +72,17 @@ namespace TaxiKmer.Core.Traffic
                         Along = Place(c).PathAlong,
                         AcceptedByPlayer = c.State == RoadsideState.Accepted,
                     });
+                }
 
             Pedestrians.Update(dt, hour, player, Traffic.Vehicles);
             Traffic.Update(dt, hour, player, _spots, Pedestrians.OnRoad);
 
             if (_street != null)
-                foreach (var taken in Traffic.TakenClients)
+                for (var ti = 0; ti < Traffic.TakenClients.Count; ti++)
+                {
+                    var taken = Traffic.TakenClients[ti];
                     if (taken.Key is RoadsideClient c) _street.TakeByOther(c, taken.ByMoto);
+                }
 
             // Oublie les places des clients partis.
             _gone.Clear();
@@ -102,7 +108,7 @@ namespace TaxiKmer.Core.Traffic
 
         private static bool Contains(IReadOnlyList<RoadsideClient> list, RoadsideClient c)
         {
-            foreach (var x in list) if (x == c) return true;
+            for (var i = 0; i < list.Count; i++) if (list[i] == c) return true;
             return false;
         }
 

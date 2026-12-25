@@ -121,6 +121,7 @@ namespace TaxiKmer.Core.Traffic
         private readonly TrafficPath[] _paths;
         private readonly Random _random;
         private readonly List<TrafficVehicle> _vehicles = new List<TrafficVehicle>();
+        private float[] _accel = new float[64];
         private readonly List<Obstacle>[] _obstacles;
         private readonly float[] _playerAlong;
         private readonly bool[] _playerNear;
@@ -174,7 +175,8 @@ namespace TaxiKmer.Core.Traffic
             UpdateJunctions(dt, hour, player);
 
             // Accélérations calculées sur l'état courant, puis appliquées (pas de dépendance à l'ordre).
-            var accel = new float[_vehicles.Count];
+            if (_accel.Length < _vehicles.Count) _accel = new float[Math.Max(_vehicles.Count, _accel.Length * 2)]; // tampon réutilisé (rien à allouer par image)
+            var accel = _accel;
             for (var i = 0; i < _vehicles.Count; i++) accel[i] = Acceleration(_vehicles[i], i);
             for (var i = 0; i < _vehicles.Count; i++) Advance(_vehicles[i], accel[i], dt, clients);
 
@@ -212,8 +214,9 @@ namespace TaxiKmer.Core.Traffic
                 }
 
                 if (pedestrians != null)
-                    foreach (var ped in pedestrians)
+                    for (var pi = 0; pi < pedestrians.Count; pi++)
                     {
+                        var ped = pedestrians[pi];
                         path.Project(ped.X, ped.Z, out var a, out var l);
                         if (Math.Abs(l) < 4.5f) list.Add(new Obstacle { Along = a, Lateral = l, HalfWidth = 0.6f, Length = 0.6f, Speed = 0f, Pedestrian = true });
                     }
@@ -244,8 +247,9 @@ namespace TaxiKmer.Core.Traffic
                     continue;
                 }
                 if (v.State != VehicleState.Driving || v.Passengers >= Capacity(v)) continue;
-                foreach (var c in clients)
+                for (var ci = 0; ci < clients.Count; ci++)
                 {
+                    var c = clients[ci];
                     if (c.PathIndex != v.PathIndex || v.Considered.Contains(c.Key)) continue;
                     if (c.AcceptedByPlayer && v.Kind != VehicleKind.Moto) continue; // un taxi ne vole pas le client du joueur
                     var ahead = c.Along - v.Along;
@@ -268,7 +272,7 @@ namespace TaxiKmer.Core.Traffic
 
         private static bool Contains(IReadOnlyList<ClientSpot> clients, object key)
         {
-            foreach (var c in clients) if (Equals(c.Key, key)) return true;
+            for (var i = 0; i < clients.Count; i++) if (Equals(clients[i].Key, key)) return true;
             return false;
         }
 
