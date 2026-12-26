@@ -4,6 +4,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 PLATFORM=$1
+source tools/ci/unity_lock.sh
+unity_lock_acquire || exit 1   # un seul Unity à la fois sur ce Mac
 UNITY=${UNITY:-/Applications/Unity/Hub/Editor/6000.3.28f1/Unity.app/Contents/MacOS/Unity}
 XML=Logs/$(echo "$PLATFORM" | tr '[:upper:]' '[:lower:]').xml
 mkdir -p Logs
