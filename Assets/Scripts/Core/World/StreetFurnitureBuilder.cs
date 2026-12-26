@@ -105,9 +105,24 @@ namespace TaxiKmer.Core.World
             var pole = set.Get(PropBuilder.Pole);
             Post(pole, f, 0f, 0f, 2.5f, 0.07f);
             var colour = set.Get(PropBuilder.Umbrella0 + f.Variant % 3);
-            var (px, pz) = At(f, 0f, 0.05f);
-            WorldGeometry.AddBox(colour, px, 2.2f, pz, 0.03f, 0.62f, 0.62f, f.DirX, f.DirZ);
-            if (f.Variant % 2 == 0) WorldGeometry.AddBox(colour, px, 1.7f, pz, 0.03f, 0.2f, 0.5f, f.DirX, f.DirZ);
+            var tin = set.Get((int)CitySlot.RoofTin);
+            var white = set.Get((int)CitySlot.RoofConcrete);
+            // Plaque colorée devant, tôle grise derrière (jamais une face vide vue de dos), liseré blanc et barre de texte.
+            var (fx, fz) = At(f, 0f, 0.045f);
+            WorldGeometry.AddBox(colour, fx, 2.2f, fz, 0.02f, 0.62f, 0.62f, f.DirX, f.DirZ);
+            var (bx, bz) = At(f, 0f, 0.0f);
+            WorldGeometry.AddBox(tin, bx, 2.2f, bz, 0.05f, 0.6f, 0.6f, f.DirX, f.DirZ);
+            var (wx, wz) = At(f, 0f, 0.06f);
+            WorldGeometry.AddBox(white, wx, 2.2f, wz, 0.01f, 0.46f, 0.46f, f.DirX, f.DirZ);
+            WorldGeometry.AddBox(colour, wx + f.NormalX * 0.01f, 2.2f, wz + f.NormalZ * 0.01f, 0.01f, 0.1f, 0.34f, f.DirX, f.DirZ);
+            // Contre-plaque de fixation et petit panonceau (une fois sur deux), tôle derrière.
+            WorldGeometry.AddBox(tin, bx - f.NormalX * 0.04f, 2.2f, bz - f.NormalZ * 0.04f, 0.02f, 0.1f, 0.5f, f.DirX, f.DirZ);
+            if (f.Variant % 2 == 0)
+            {
+                var (sx, sz) = At(f, 0f, 0.04f);
+                WorldGeometry.AddBox(tin, sx - f.NormalX * 0.02f, 1.72f, sz - f.NormalZ * 0.02f, 0.04f, 0.22f, 0.52f, f.DirX, f.DirZ);
+                WorldGeometry.AddBox(white, sx + f.NormalX * 0.01f, 1.72f, sz + f.NormalZ * 0.01f, 0.012f, 0.18f, 0.48f, f.DirX, f.DirZ);
+            }
         }
 
         private static void Shelter(MeshSet set, FurnitureItem f)
