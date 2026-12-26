@@ -366,6 +366,25 @@ wheels = [make_wheel("Wheel_FL", -TRACK / 2, -ZF), make_wheel("Wheel_FR", TRACK 
           make_wheel("Wheel_RL", -TRACK / 2, -ZR), make_wheel("Wheel_RR", TRACK / 2, -ZR)]
 # l'origine de chaque roue est déjà son centre (objet créé à l'origine puis déplacé)
 
+def dirt_uv(o):
+    """UV planaires par face (u le long du flanc, v = hauteur/2,2 m) : la texture de saleté monte du bas de caisse."""
+    me = o.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    uv = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        n = poly.normal
+        for li in poly.loop_indices:
+            c = me.vertices[me.loops[li].vertex_index].co
+            if abs(n.z) > 0.75:
+                u, v = c.x * 0.35, 0.96
+            elif abs(n.x) > abs(n.y):
+                u, v = c.y * 0.35 + 0.5, c.z / 2.2
+            else:
+                u, v = c.x * 0.35 + 0.25, c.z / 2.2
+            uv.data[li].uv = (u, max(0.0, min(1.0, v)))
+dirt_uv(body)
+
 # ---------------------------------------------------------------- export
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
 bpy.ops.object.select_all(action="DESELECT")

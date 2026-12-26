@@ -54,6 +54,55 @@ namespace TaxiKmer.PlayModeTests
             cam.transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.7f - cam.transform.position);
             yield return null;
             Shoot(cam, Path.Combine(dir, tag + "_arriere_droit.png"));
+            // TAXI_VITRINE=1 : prise du trafic de près (minibus, taxi, berline, mototaxi alignés devant le taxi), à la volée.
+            if (System.Environment.GetEnvironmentVariable("TAXI_VITRINE") == "1")
+            {
+                var view = Object.FindFirstObjectByType<TrafficView>();
+                var sim = view.City.Traffic;
+                var simConfig = (TaxiKmer.Core.Traffic.TrafficConfig)typeof(TaxiKmer.Core.Traffic.TrafficSim).GetField("_config", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sim);
+                simConfig.minSpawnGapMeters = 4f; // vitrine : véhicules serrés pour la prise de vue
+                var kinds = new[] { "Minibus", "Taxi", "Car", "Moto", "Car", "Taxi" };
+                var spawned = new System.Collections.Generic.List<TaxiKmer.Core.Traffic.TrafficVehicle>();
+                for (var i = 0; i < kinds.Length; i++)
+                {
+                    if (!System.Enum.TryParse<TaxiKmer.Core.Traffic.VehicleKind>(kinds[i], out var kind)) kind = TaxiKmer.Core.Traffic.VehicleKind.Car;
+                    var v = sim.TrySpawn(0, 95f + i * 8.5f, kind);
+                    if (v != null) spawned.Add(v);
+                }
+                Time.timeScale = 0f; // les véhicules restent où on les a posés
+                yield return null;
+                yield return null;
+                if (spawned.Count > 0)
+                {
+                    float cx = 0f, cz = 0f;
+                    foreach (var v in spawned) { cx += v.X; cz += v.Z; }
+                    cx /= spawned.Count; cz /= spawned.Count;
+                    var f = new Vector3(spawned[0].DirX, 0f, spawned[0].DirZ);
+                    var r = new Vector3(f.z, 0f, -f.x);
+                    var focus = new Vector3(cx, 1.0f, cz);
+                    var cam2 = Camera.main;
+                    var chase2 = cam2.GetComponent<ChaseCamera>();
+                    if (chase2 != null) chase2.enabled = false;
+                    cam2.transform.position = focus - f * 17f + r * 5.5f + Vector3.up * 2.0f;
+                    cam2.transform.rotation = Quaternion.LookRotation(focus - cam2.transform.position);
+                    Shoot(cam2, Path.Combine(dir, tag + "_trafic.png"));
+                    cam2.transform.position = focus + f * 15f - r * 4.5f + Vector3.up * 1.7f;
+                    cam2.transform.rotation = Quaternion.LookRotation(focus - cam2.transform.position);
+                    Shoot(cam2, Path.Combine(dir, tag + "_trafic_face.png"));
+                    foreach (var v in spawned)
+                    {
+                        if (v.Kind != TaxiKmer.Core.Traffic.VehicleKind.Moto && kinds[spawned.IndexOf(v)] != "Minibus") continue;
+                        var vf = new Vector3(v.DirX, 0f, v.DirZ);
+                        var vr = new Vector3(vf.z, 0f, -vf.x);
+                        var at = new Vector3(v.X, 0.9f, v.Z);
+                        var d = v.Kind == TaxiKmer.Core.Traffic.VehicleKind.Moto ? 3.3f : 6.5f;
+                        cam2.transform.position = at - vr * d * 0.8f + vf * d * 0.7f + Vector3.up * 0.7f;
+                        cam2.transform.rotation = Quaternion.LookRotation(at - cam2.transform.position);
+                        Shoot(cam2, Path.Combine(dir, tag + (v.Kind == TaxiKmer.Core.Traffic.VehicleKind.Moto ? "_moto.png" : "_minibus.png")));
+                    }
+                }
+                Time.timeScale = 1f;
+            }
             // TAXI_ROUTE_M : une prise de plus en roulant, sur la route à cette distance (m) du départ, caméra de poursuite.
             if (float.TryParse(System.Environment.GetEnvironmentVariable("TAXI_ROUTE_M"), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var along))

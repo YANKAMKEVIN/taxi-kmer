@@ -111,6 +111,25 @@ namespace TaxiKmer.Core.Tests
         }
 
         [Test]
+        public void Minibus_UsesItsOwnSize_AndIsPartOfTheMix()
+        {
+            var cfg = Quiet();
+            Assert.AreEqual(5.3f, cfg.Kind(VehicleKind.Minibus).length, 1e-4f);
+            Assert.Greater(cfg.Kind(VehicleKind.Minibus).length, cfg.Kind(VehicleKind.Car).length, "Un minibus est plus long qu'une berline.");
+            var sim = new TrafficSim(cfg, North(), South(), 5);
+            var bus = sim.TrySpawn(0, 900f, VehicleKind.Minibus);
+            Assert.IsNotNull(bus);
+            Assert.AreEqual(VehicleKind.Minibus, bus.Kind);
+            Assert.AreEqual(5.3f, bus.Length, 1e-4f);
+            // Avec une densité normale, on en croise : le mélange en contient.
+            var mixed = new TrafficSim(new TrafficConfig(), North(), South(), 11);
+            var kinds = new HashSet<VehicleKind>();
+            for (var z = 100f; z < 1900f; z += 25f) { var v = mixed.TrySpawn(0, z); if (v != null) kinds.Add(v.Kind); }
+            CollectionAssert.Contains(kinds, VehicleKind.Minibus);
+            CollectionAssert.Contains(kinds, VehicleKind.Moto);
+        }
+
+        [Test]
         public void StoppedPlayerInLane_TrafficQueues_ThenOvertakes()
         {
             var cfg = Quiet();
