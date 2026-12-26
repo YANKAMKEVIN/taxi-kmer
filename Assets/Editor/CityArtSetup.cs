@@ -66,7 +66,8 @@ namespace TaxiKmer.EditorTools
                     mat = new Material(shader);
                     AssetDatabase.CreateAsset(mat, path);
                 }
-                mat.shader = shader;
+                // Bâches, auvents et linge : shader de tissu qui ondule au vent (TaxiKmer/Cloth), même texture et teinte.
+                mat.shader = name.StartsWith("Umbrella") ? Shader.Find("TaxiKmer/Cloth") ?? shader : shader;
                 var atlas = texture.EndsWith("_atlas");
                 var albedo = Load(atlas ? AtlasPath(texture) : $"{Textures}/{texture}/{texture}_albedo.jpg");
                 mat.SetTexture("_BaseMap", albedo);

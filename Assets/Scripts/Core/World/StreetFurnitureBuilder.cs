@@ -93,8 +93,21 @@ namespace TaxiKmer.Core.World
             WorldGeometry.AddBox(m, x, h / 2f, z, thick, h, thick, f.DirX, f.DirZ);
         }
 
+        /// <summary>Un étal sur trois tient un grill (soya, poisson braisé) : fût de braises posé à côté de la table.</summary>
+        public static bool HasGrill(FurnitureItem f) => f.Kind == FurnitureKind.TarpStall && f.Variant % 3 == 1;
+
+        /// <summary>Position au sol du fût de braises d'un étal à grill (la fumée s'élève de là).</summary>
+        public static (float x, float z) GrillSpot(FurnitureItem f) => At(f, f.Variant % 2 == 0 ? -1.3f : 1.3f, 0.75f);
+
         private static void TarpStall(MeshSet set, FurnitureItem f)
         {
+            if (HasGrill(f))
+            {
+                var (gx, gz) = GrillSpot(f);
+                WorldGeometry.AddBox(set[CitySlot.RoofTin], gx, 0.25f, gz, 0.6f, 0.5f, 0.45f, f.DirX, f.DirZ);          // fût de tôle
+                WorldGeometry.AddBox(set[CitySlot.RoofRust], gx, 0.53f, gz, 0.5f, 0.05f, 0.36f, f.DirX, f.DirZ);   // braises (orange)
+                WorldGeometry.AddBox(set[CitySlot.Lamp], gx, 0.62f, gz, 0.5f, 0.02f, 0.06f, f.DirX, f.DirZ);           // brochettes
+            }
             var wood = set.Get(PropBuilder.Stall);
             var goods = set.Get(PropBuilder.Goods);
             // Table et ses pieds, caisses dessous.

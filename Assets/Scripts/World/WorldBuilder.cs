@@ -227,6 +227,12 @@ namespace TaxiKmer.World
         /// <summary>Personnes debout des marchés et carrefours (affichées par <c>TrafficView.AddCrowd</c>).</summary>
         public IReadOnlyList<CrowdSpot> CrowdSpots { get; private set; } = new List<CrowdSpot>();
 
+        /// <summary>Mobilier du marché (étals, kiosques, abris…), pour la vie de la rue et les captures.</summary>
+        public IReadOnlyList<FurnitureItem> PlazaItems { get; private set; } = new List<FurnitureItem>();
+
+        /// <summary>Fûts de braises des grills (point d'où monte la fumée), à 0,55 m du sol.</summary>
+        public IReadOnlyList<Vector3> GrillSpots { get; private set; } = new List<Vector3>();
+
         private List<Prop> BuildProps(WorldData data, Dictionary<Vector2Int, MeshSet> props, Dictionary<Vector2Int, MeshSet> sidewalks)
         {
             var text = Resources.Load<TextAsset>("Data/roadside");
@@ -310,6 +316,21 @@ namespace TaxiKmer.World
             foreach (var item in plaza.Items) StreetFurnitureBuilder.BuildGround(GetSet(plazaGround, Cell(item.X, item.Z)), item);
             Emit(transform, "Sol de marché", plazaGround, false);
             CrowdSpots = plaza.Crowd;
+            PlazaItems = plaza.Items;
+            var grills = new List<Vector3>();
+            foreach (var item in plaza.Items)
+                if (StreetFurnitureBuilder.HasGrill(item)) { var (gx, gz) = StreetFurnitureBuilder.GrillSpot(item); grills.Add(new Vector3(gx, 0.62f, gz)); }
+            GrillSpots = grills;
+            if (data.route != null && data.route.xz != null && data.route.xz.Length >= 4)
+            {
+                float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+                for (var i = 0; i + 1 < data.route.xz.Length; i += 2)
+                {
+                    x0 = Mathf.Min(x0, data.route.xz[i]); x1 = Mathf.Max(x1, data.route.xz[i]);
+                    z0 = Mathf.Min(z0, data.route.xz[i + 1]); z1 = Mathf.Max(z1, data.route.xz[i + 1]);
+                }
+                EarthVariation.Create(transform, x0 - 400f, z0 - 400f, x1 + 400f, z1 + 400f);
+            }
             Debug.Log($"[TaxiKmer] Mobilier de rue : {plaza.Items.Count} éléments, {plaza.Crowd.Count} personnes.");
             var cityStyle = LoadStyle(); // atlas des façades photo
             foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);

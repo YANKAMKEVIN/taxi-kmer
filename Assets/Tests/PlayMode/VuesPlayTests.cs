@@ -66,6 +66,74 @@ namespace TaxiKmer.PlayModeTests
                     Shoot(cam, Path.Combine(dir, tag + "_" + name + ".png"));
                 }
             }
+            // TAXI_VIE=1 : la rue vit (dos du kiosque, grill et sa fumée en suite de 4 images espacées de 0,5 s, piéton de près).
+            if (System.Environment.GetEnvironmentVariable("TAXI_VIE") == "1")
+            {
+                var wb = Object.FindFirstObjectByType<TaxiKmer.World.WorldBuilder>();
+                if (wb != null)
+                {
+                    TaxiKmer.Core.World.FurnitureItem? kiosk = null, grill = null;
+                    float bestK = float.MaxValue, bestG = float.MaxValue;
+                    foreach (var it in wb.PlazaItems)
+                    {
+                        var d = (new Vector3(it.X, 0f, it.Z) - t.position).sqrMagnitude;
+                        if (it.Kind == TaxiKmer.Core.World.FurnitureKind.Kiosk && d < bestK) { bestK = d; kiosk = it; }
+                        if (TaxiKmer.Core.World.StreetFurnitureBuilder.HasGrill(it) && d < bestG) { bestG = d; grill = it; }
+                    }
+                    if (kiosk.HasValue)
+                    {
+                        var k = kiosk.Value;
+                        cam.transform.position = new Vector3(k.X - k.NormalX * 6.5f - k.DirX * 2.5f, 1.8f, k.Z - k.NormalZ * 6.5f - k.DirZ * 2.5f);
+                        cam.transform.rotation = Quaternion.LookRotation(new Vector3(k.X - k.NormalX * 1.2f, 1.2f, k.Z - k.NormalZ * 1.2f) - cam.transform.position);
+                        yield return null;
+                        Shoot(cam, Path.Combine(dir, tag + "_kiosque_dos.png"));
+                    }
+                    ParticleSystem smoke = null;
+                    var bestS = float.MaxValue;
+                    foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None))
+                        if (ps.name.StartsWith("Fumée")) { var d = (ps.transform.position - t.position).sqrMagnitude; if (d < bestS) { bestS = d; smoke = ps; } }
+                    if (smoke != null)
+                    {
+                        var sp = smoke.transform.position;
+                        Debug.Log($"[Vues] fumée la plus proche {sp} à {Mathf.Sqrt(bestS):F0} m");
+                        cam.transform.position = sp + new Vector3(3.2f, 1.1f, 0f);
+                        cam.transform.rotation = Quaternion.LookRotation(sp + Vector3.up * 0.9f - cam.transform.position);
+                        for (var i = 0; i < 4; i++)
+                        {
+                            yield return new WaitForSecondsRealtime(i == 0 ? 3f : 0.5f);
+                            Shoot(cam, Path.Combine(dir, tag + "_seq_" + i + ".png"));
+                            Debug.Log($"[Vues] fumée n={smoke.particleCount} play={smoke.isPlaying} ts={Time.timeScale}");
+                        }
+                    }
+                }
+                var taxiRb = t.GetComponent<Rigidbody>();
+                if (taxiRb != null)
+                {
+                    for (var i = 0; i < 12; i++) { taxiRb.linearVelocity = t.forward * 10f; yield return new WaitForSecondsRealtime(0.12f); }
+                    cam.transform.position = t.position - t.forward * 6.5f + t.right * 2.2f + Vector3.up * 1.4f;
+                    cam.transform.rotation = Quaternion.LookRotation(t.position - t.forward * 2.2f + Vector3.up * 0.5f - cam.transform.position);
+                    yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_roule.png"));
+                }
+                var ped = Object.FindObjectsByType<PedestrianMarker>(FindObjectsSortMode.None);
+                PedestrianMarker nearest = null;
+                var bestP = 2500f;
+                foreach (var p in ped) { var d = (p.transform.position - t.position).sqrMagnitude; if (d < bestP) { bestP = d; nearest = p; } }
+                if (nearest != null)
+                {
+                    for (var i = 0; i < 2; i++)
+                    {
+                        var pp = nearest.transform.position;
+                        cam.transform.position = pp + Vector3.up * 1.2f + Vector3.Cross(Vector3.up, nearest.transform.forward).normalized * 3f;
+                        cam.transform.rotation = Quaternion.LookRotation(pp + Vector3.up * 0.9f - cam.transform.position);
+                        yield return null;
+                        Shoot(cam, Path.Combine(dir, tag + "_pieton_" + i + ".png"));
+                        foreach (var tr in nearest.GetComponentsInChildren<Transform>())
+                            if (tr.name.StartsWith("Jambe")) Debug.Log($"[Vues] piéton t={Time.time:F2} {tr.name} x={tr.localEulerAngles.x:F1} pos={pp}");
+                        yield return new WaitForSecondsRealtime(0.4f);
+                    }
+                }
+            }
             // TAXI_VITRINE=1 : prise du trafic de près (minibus, taxi, berline, mototaxi alignés devant le taxi), à la volée.
             if (System.Environment.GetEnvironmentVariable("TAXI_VITRINE") == "1")
             {

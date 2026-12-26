@@ -56,6 +56,7 @@ namespace TaxiKmer.Driving
         private void Start()
         {
             TaxiDust.Attach(this);
+            TaxiExhaust.Attach(this);
             VehicleMeshes.DressPlayerWheels(this); // roues du modèle 3D (les roues sont déclarées après Awake)
             if (world != null && world.Data != null && world.Data.route.xz.Length >= 4) PlaceOnRoute(startDistance);
         }

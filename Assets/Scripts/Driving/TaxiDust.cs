@@ -19,7 +19,7 @@ namespace TaxiKmer.Driving
 
         private void Start()
         {
-            var material = Resources.Load<Material>("Art/Materials/Dust");
+            var material = SoftParticles.Get();
             if (material == null) { enabled = false; return; }
             var go = new GameObject("Poussière");
             go.transform.SetParent(transform, false);
