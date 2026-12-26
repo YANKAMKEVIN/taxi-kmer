@@ -26,6 +26,11 @@ namespace TaxiKmer.Driving
         private readonly System.Random _rng;
         private float _nextThunder = 30f;
         private float _rainLevel;
+        /// <summary>Niveau de pluie (0..1) et nombre de coups de tonnerre joués : lus par les tests.</summary>
+        public float RainLevel => _rainLevel;
+        public int Thunders { get; private set; }
+        /// <summary>Déclenche le prochain tonnerre dans <paramref name="seconds"/> s (tests).</summary>
+        public void ThunderSoon(float seconds) => _nextThunder = seconds;
         private readonly AudioClip _call;
         private readonly List<KeyValuePair<string, float>> _waiting = new List<KeyValuePair<string, float>>();
 
@@ -89,6 +94,7 @@ namespace TaxiKmer.Driving
             _nextThunder = 25f + (float)_rng.NextDouble() * 50f;
             _effects.pitch = Random.Range(0.85f, 1.1f);
             _effects.PlayOneShot(_thunder, 0.8f * SoundSettings.Volume(SoundFamily.Rain));
+            Thunders++;
         }
 
         private static AudioSource Loop(GameObject host, string name, float[] data)

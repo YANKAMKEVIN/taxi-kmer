@@ -93,6 +93,7 @@ namespace TaxiKmer.Driving
         public const string TutorialDoneKey = "tutoriel.fait";
         private MaterialPropertyBlock _block;
         private Camera _camera;
+        private RainView _rainView;
         private QualityView _quality;
         private bool _cityPopulated;
         private AccidentConfig _accidents;
@@ -118,6 +119,7 @@ namespace TaxiKmer.Driving
             _camera = Camera.main;
             HorizonView.Create(transform, _camera);
             StreetLife.Create(transform, world != null ? world.GrillSpots : null, _camera);
+            _rainView = RainView.Create(transform, _camera);
 
             var stops = Load("Data/stops_messassi_etoudi", new StopsConfig());
             _stopList = stops.stops ?? new Stop[0];
@@ -365,8 +367,9 @@ namespace TaxiKmer.Driving
             UpdateDryTank(state);
             // La radio se tait en pause et au bilan ; elle baisse quand un passager parle (jalon 5).
             _radio?.Update(dt, !Street.DayFinished && !_menu.Frozen && _summaryView == null, _talk != null && _talk.Speaking);
+            if (_rainView != null) _rainView.StreetViewRaining = _road != null && _road.Raining;
             _ambience?.Update(dt, Street, state.Along, taxi.transform.position, City.Traffic.Vehicles, Today.Market,
-                _talk != null && _talk.Speaking, !_menu.Frozen && _summaryView == null, _road != null && _road.Raining);
+                _talk != null && _talk.Speaking, !_menu.Frozen && _summaryView == null, (_road != null && _road.Raining) || RainView.Forced);
             AllocProbe.Mark("radio, ambiance");
             var action = Street.AvailableAction(state);
             if (controls.ActionTriggered && action.Kind != StreetActionKind.None) OnAction(state);
@@ -711,6 +714,7 @@ namespace TaxiKmer.Driving
         /// <summary>Systèmes affichés (null s'ils sont coupés dans leurs données).</summary>
         public PoliceView PoliceView => _police;
         public RoadView RoadView => _road;
+        public AmbienceView Ambience => _ambience;
         public TalkView TalkView => _talk;
         public RadioView RadioView => _radio;
         /// <summary>Longueur de l'itinéraire (m).</summary>

@@ -113,6 +113,14 @@ namespace TaxiKmer.Rendering
             _volume.profile = profile;
         }
 
+        /// <summary>Couvert (0..1), posé par la pluie : ciel gris, soleil baissé et ombres douces, brume.</summary>
+        public static float Overcast => SkyOvercast.Level;
+
+        private bool _fogCached;
+        private float _fogStart, _fogEnd;
+        private bool _fogWas;
+        private Color _skyTint0;
+
         private void LateUpdate()
         {
             var minute = MinuteSource != null ? MinuteSource() : 12 * 60f;
@@ -126,13 +134,38 @@ namespace TaxiKmer.Rendering
                 sun.intensity = s.SunIntensity;
                 sun.shadowStrength = s.Night ? 0.35f : 0.85f;
             }
-            RenderSettings.ambientSkyColor = ToColor(s.Sky);
-            RenderSettings.ambientEquatorColor = ToColor(s.Equator);
-            RenderSettings.ambientGroundColor = ToColor(s.Ground);
-            RenderSettings.fogColor = ToColor(s.Fog);
+            var o = Overcast;
+            if (sun != null && o > 0f)
+            {
+                sun.intensity *= Mathf.Lerp(1f, 0.32f, o);
+                sun.shadowStrength *= Mathf.Lerp(1f, 0.3f, o); // ombres adoucies
+                sun.color = Color.Lerp(sun.color, new Color(0.72f, 0.76f, 0.84f), o * 0.7f);
+            }
+            var grey = new Color(0.5f, 0.54f, 0.6f);
+            var dim = Mathf.Lerp(1f, 0.82f, o);
+            RenderSettings.ambientSkyColor = Color.Lerp(ToColor(s.Sky), grey * ToColor(s.Sky).grayscale * 1.6f, o * 0.6f) * dim;
+            RenderSettings.ambientEquatorColor = Color.Lerp(ToColor(s.Equator), grey * ToColor(s.Equator).grayscale * 1.5f, o * 0.6f) * dim;
+            RenderSettings.ambientGroundColor = ToColor(s.Ground) * dim;
+            if (!_fogCached) { _fogCached = true; _fogWas = RenderSettings.fog; _fogStart = RenderSettings.fogStartDistance; _fogEnd = RenderSettings.fogEndDistance; }
+            RenderSettings.fogColor = Color.Lerp(ToColor(s.Fog), new Color(0.5f, 0.54f, 0.6f) * Mathf.Clamp(ToColor(s.Fog).grayscale * 1.3f, 0.3f, 0.8f), o);
+            if (o > 0.01f)
+            {
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogStartDistance = Mathf.Lerp(_fogStart, 12f, o);
+                RenderSettings.fogEndDistance = Mathf.Lerp(_fogEnd > _fogStart ? _fogEnd : 600f, 340f, o);
+            }
+            else if (_fogWas != RenderSettings.fog) RenderSettings.fog = _fogWas;
             if (_sky != null)
             {
-                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.04f, 1.25f, s.SkyBrightness));
+                if (_sky.HasProperty("_Exposure")) _sky.SetFloat("_Exposure", Mathf.Lerp(0.04f, 1.25f, s.SkyBrightness) * Mathf.Lerp(1f, 0.7f, o));
+                if (_sky.HasProperty("_SkyTint"))
+                {
+                    if (_skyTint0 == default) _skyTint0 = _sky.GetColor("_SkyTint");
+                    _sky.SetColor("_SkyTint", Color.Lerp(_skyTint0, new Color(0.5f, 0.52f, 0.56f), o));
+                    if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1.05f, 2.6f, o)); // ciel laiteux, sans disque de soleil net
+                    if (_sky.HasProperty("_SunSize")) _sky.SetFloat("_SunSize", Mathf.Lerp(0.04f, 0f, o));
+                }
                 if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1.6f, 1.05f, s.SkyBrightness));
             }
             _color.postExposure.value = s.Exposure;
