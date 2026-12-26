@@ -32,7 +32,7 @@ namespace TaxiKmer.EditorTools
             ("Wall7", "grey_plaster_02", new Color(0.92f, 0.92f, 0.92f), 0.2f),      // béton brut (chantier)
             ("RoofTin", "corrugated_iron", new Color(0.95f, 0.95f, 0.95f), 0.6f),
             ("RoofRust", "green_metal_rust", new Color(0.78f, 0.48f, 0.32f), 0.35f),
-            ("RoofConcrete", "dirty_concrete", new Color(0.85f, 0.84f, 0.82f), 0.15f),
+            ("RoofConcrete", "dirty_concrete", new Color(1f, 1f, 0.98f), 0.15f),
             ("Windows", "fenetres_atlas", Color.white, 0.55f),
             ("Signs", "enseignes_atlas", Color.white, 0.3f),
             ("Ground", "cracked_red_ground", new Color(1f, 0.92f, 0.86f), 0.1f),
@@ -86,8 +86,83 @@ namespace TaxiKmer.EditorTools
                 mat.enableInstancing = false; // SRP Batcher
                 EditorUtility.SetDirty(mat);
             }
+            CardMaterials();
             AssetDatabase.SaveAssets();
             Debug.Log($"[TaxiKmer] Matériaux du monde : {Specs.Length} dans {Materials}.");
+        }
+
+        private const string V3b = "Assets/Art/Textures/v3b";
+
+        /// <summary>Cartes de feuillage (shader Foliage) et décalques (shader Decal) du lot « visible 3 bis ».</summary>
+        private static void CardMaterials()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { V3b }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) continue;
+                imp.textureType = TextureImporterType.Default;
+                imp.alphaIsTransparency = true;
+                imp.sRGBTexture = true;
+                imp.mipmapEnabled = true;
+                imp.maxTextureSize = 512;
+                imp.wrapMode = path.Contains("tyres") || path.Contains("grime") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                imp.SaveAndReimport();
+            }
+            var foliage = Shader.Find("TaxiKmer/Foliage");
+            var decal = Shader.Find("TaxiKmer/Decal");
+            // (nom, texture, teinte, vent (m), est un décalque, part de lumière du jour)
+            var cards = new (string, string, Color, float, bool, float)[]
+            {
+                ("LeafCard", "leaves", new Color(0.72f, 0.82f, 0.62f), 0.16f, false, 1f),
+                ("FrondCard", "frond", new Color(0.95f, 1f, 0.92f), 0.35f, false, 1f),
+                ("BananaCard", "banana", new Color(0.95f, 1f, 0.9f), 0.3f, false, 1f),
+                ("GrassCard", "grass", new Color(1f, 1f, 0.95f), 0.1f, false, 1f),
+                ("Grime", "grime", new Color(1f, 1f, 1f, 0.55f), 0f, true, 0.6f),
+                ("Shadow", "shadow", new Color(0f, 0f, 0f, 0.55f), 0f, true, 0f),
+                ("BlotchDark", "blotch", new Color(0.22f, 0.09f, 0.04f, 0.75f), 0f, true, 0.8f),
+                ("BlotchLight", "blotch", new Color(0.95f, 0.7f, 0.5f, 0.8f), 0f, true, 0.8f),
+                ("BlotchGreen", "blotch", new Color(0.3f, 0.48f, 0.16f, 0.85f), 0f, true, 0.8f),
+                ("Tyres", "tyres", new Color(1f, 1f, 1f, 0.7f), 0f, true, 0.4f),
+                ("Puddle", "blotch", new Color(0.55f, 0.62f, 0.7f, 0.8f), 0f, true, 0.5f),
+            };
+            var cloudPath = $"{Materials}/Clouds.mat";
+            var clouds = AssetDatabase.LoadAssetAtPath<Material>(cloudPath);
+            if (clouds == null) { clouds = new Material(Shader.Find("TaxiKmer/Clouds")); AssetDatabase.CreateAsset(clouds, cloudPath); }
+            clouds.shader = Shader.Find("TaxiKmer/Clouds");
+            clouds.SetFloat("_Cover", 0.42f);
+            clouds.SetFloat("_Scale", 0.009f);
+            clouds.SetVector("_Drift", new Vector4(7f, 3f, 0f, 0f));
+            clouds.SetColor("_Haze", new Color(0.86f, 0.84f, 0.8f));
+            EditorUtility.SetDirty(clouds);
+            var dustPath = $"{Materials}/Dust.mat";
+            var dust = AssetDatabase.LoadAssetAtPath<Material>(dustPath);
+            var particle = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (dust == null) { dust = new Material(particle); AssetDatabase.CreateAsset(dust, dustPath); }
+            dust.shader = particle;
+            dust.SetTexture("_BaseMap", Load($"{V3b}/shadow.png"));
+            dust.SetColor("_BaseColor", Color.white);
+            dust.SetFloat("_Surface", 1f);
+            dust.SetFloat("_Blend", 0f);
+            dust.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            dust.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            dust.SetFloat("_ZWrite", 0f);
+            dust.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            dust.SetOverrideTag("RenderType", "Transparent");
+            dust.renderQueue = 3000;
+            EditorUtility.SetDirty(dust);
+            foreach (var (name, tex, tint, wind, isDecal, light) in cards)
+            {
+                var path = $"{Materials}/{name}.mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null) { mat = new Material(isDecal ? decal : foliage); AssetDatabase.CreateAsset(mat, path); }
+                mat.shader = isDecal ? decal : foliage;
+                mat.SetTexture("_BaseMap", Load($"{V3b}/{tex}.png"));
+                mat.SetColor("_BaseColor", tint);
+                if (isDecal) { mat.SetFloat("_Light", light); var flat = name.StartsWith("Blotch"); mat.SetFloat("_OffF", flat ? 0f : -2f); mat.SetFloat("_OffU", flat ? 0f : -2f); }
+                else { mat.SetFloat("_WindStrength", wind); mat.SetFloat("_Cutoff", 0.5f); }
+                mat.enableInstancing = false;
+                EditorUtility.SetDirty(mat);
+            }
         }
 
         /// <summary>Atlas en PNG (dessins) ou en JPG (photos).</summary>

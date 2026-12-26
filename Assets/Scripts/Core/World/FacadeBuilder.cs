@@ -55,10 +55,13 @@ namespace TaxiKmer.Core.World
                 {
                     // Façade photo sur toute la hauteur du mur côté route ; elle remplace fenêtres et devanture de ce mur.
                     shopDone = true;
+                    FacadeDetails.Grime(set, ax, az, ex / len, ez / len, len, nx, nz, 0.07f);
                     PhotoQuads(set[CitySlot.Facades], ax, az, ex / len, ez / len, len, 0f, wallTop, nx, nz, s.Facade, c, true);
                     continue;
                 }
                 FacadeDetails.Plinth(set, ax, az, ex / len, ez / len, len, nx, nz);
+                FacadeDetails.Grime(set, ax, az, ex / len, ez / len, len, nx, nz, 0.1f);
+                FacadeDetails.Quoins(set, ax, az, ex / len, ez / len, len, wallTop, nx, nz);
                 for (var level = 1; level < s.Levels; level++)
                     FacadeDetails.Cordon(set, ax, az, ex / len, ez / len, len, level * c.levelHeight, nx, nz);
                 var shopSide = s.Shop && !shopDone && len >= 3f && facesRoute((ax + bx) / 2f, (az + bz) / 2f, nx, nz);

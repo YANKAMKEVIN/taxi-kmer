@@ -75,6 +75,7 @@ namespace TaxiKmer.Driving
             if (paint == null) return; // pas un taxi de TaxiFactory
             var go = new GameObject("Carrosserie");
             go.transform.SetParent(root, false);
+            GroundShadow.Add(root, 1.15f, 2.75f);
             if (VehicleModels.Available)
             {
                 // Vrai modèle 3D (Blender) : carrosserie complète avec habitacle, roues séparées qui tournent.

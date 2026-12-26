@@ -125,5 +125,25 @@ namespace TaxiKmer.Core.Tests
             Assert.Greater(set[CitySlot.RoofConcrete].TriangleCount, 0, "Dalle béton");
             Assert.IsTrue(items.Where(i => i.Kind == FrontageKind.Building).All(i => i.Levels >= 1 && i.Levels <= 4));
         }
+
+        [Test]
+        public void Plan_NeverLetsAnItemFootprintReachTheRoad_EvenInATightBend()
+        {
+            // Virage à angle droit : le mur large de la face intérieure retombait sur la chaussée par son bout.
+            var bend = new float[] { 0, 0, 0, 60, 40, 60 };
+            var edges = RoadEdges.Constant(3.25f);
+            var c = new FrontageConfig { gapMin = 0.6f, gapMax = 3.5f };
+            var cum = WorldGeometry.CumulativeLengths(bend);
+            for (var seed = 1; seed <= 25; seed++)
+            {
+                var items = Frontage.Plan(c, bend, edges, (x, z, r) => false, (x, z) => false, seed);
+                foreach (var it in items)
+                    for (var t = -it.Width / 2f; t <= it.Width / 2f; t += 1f)
+                    {
+                        float px = it.X + it.DirX * t, pz = it.Z + it.DirZ * t;
+                        Assert.IsFalse(edges.OnRoad(bend, cum, px, pz, 0.3f), $"graine {seed} : {it.Kind} de {it.Width:F1} m posé sur la chaussée en ({px:F1}, {pz:F1})");
+                    }
+            }
+        }
     }
 }
