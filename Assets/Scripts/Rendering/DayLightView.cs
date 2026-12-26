@@ -114,7 +114,7 @@ namespace TaxiKmer.Rendering
         }
 
         /// <summary>Couvert (0..1), posé par la pluie : ciel gris, soleil baissé et ombres douces, brume.</summary>
-        public static float Overcast;
+        public static float Overcast => SkyOvercast.Level;
 
         private bool _fogCached;
         private float _fogStart, _fogEnd;

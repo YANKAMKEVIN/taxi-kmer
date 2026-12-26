@@ -124,7 +124,7 @@ namespace TaxiKmer.Driving
         {
             var target = Forced || StreetViewRaining ? 1f : 0f;
             _level = Mathf.MoveTowards(_level, target, Time.deltaTime / 3f);
-            TaxiKmer.Rendering.DayLightView.Overcast = _level;
+            TaxiKmer.Core.World.SkyOvercast.Level = _level;
             if (_camera == null) return;
             var low = QualitySettings.names.Length > 0 && QualitySettings.names[QualitySettings.GetQualityLevel()] == "Bas";
             if (_rain != null)
@@ -144,7 +144,7 @@ namespace TaxiKmer.Driving
             }
         }
 
-        private void OnDestroy() => TaxiKmer.Rendering.DayLightView.Overcast = 0f;
+        private void OnDestroy() => TaxiKmer.Core.World.SkyOvercast.Level = 0f;
 
         /// <summary>Renseigné par la vue de rue à chaque image : la journée est-elle sous la pluie ?</summary>
         public bool StreetViewRaining { get; set; }
