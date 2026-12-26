@@ -440,6 +440,9 @@ namespace TaxiKmer.Driving
         private void SyncPeople()
         {
             _seen.Clear();
+            var cam = Camera.main;
+            var camPos = cam != null ? cam.transform.position : Vector3.zero;
+            var farSqr = PeopleMeshes.FarMeters * PeopleMeshes.FarMeters;
             foreach (var p in City.Pedestrians.People)
             {
                 _seen.Add(p.Id);
@@ -454,6 +457,7 @@ namespace TaxiKmer.Driving
                 }
                 var face = new Vector3(p.FaceX, 0f, p.FaceZ);
                 var at = new Vector3(p.X, 0f, p.Z);
+                PeopleMeshes.SetFar(body.Person, cam != null && (at - camPos).sqrMagnitude > farSqr);
                 PeopleMeshes.Walk(body.Person, (at - body.Root.transform.position).magnitude, p.Speed);
                 body.Root.transform.SetPositionAndRotation(at,
                     face.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(face, Vector3.up) : body.Root.transform.rotation);

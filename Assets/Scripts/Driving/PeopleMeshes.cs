@@ -24,6 +24,8 @@ namespace TaxiKmer.Driving
         public MeshFilter LegFilterL, LegFilterR;
         public MeshRenderer LegRendererL, LegRendererR;
         public float Phase;
+        /// <summary>Vrai quand la silhouette est loin : bras et avant-bras ne sont plus dessinés (voir <see cref="PeopleMeshes.SetFar"/>).</summary>
+        public bool Far;
     }
 
     /// <summary>
@@ -114,6 +116,17 @@ namespace TaxiKmer.Driving
         }
 
         /// <summary>Construit une silhouette (corps et jambes) sous <paramref name="parent"/>, à l'origine, face à +z.</summary>
+        /// <summary>Distance (m) au-delà de laquelle bras et avant-bras ne sont plus dessinés : à cette distance ils pèsent des appels de dessin pour quelques pixels.</summary>
+        public const float FarMeters = 30f;
+
+        /// <summary>Passe une silhouette en « loin » (bras et avant-bras cachés) ou la rétablit ; sans effet si l'état ne change pas.</summary>
+        public static void SetFar(PersonParts p, bool far)
+        {
+            if (p.Far == far) return;
+            p.Far = far;
+            foreach (var r in new[] { p.ArmRendererL, p.ArmRendererR, p.ForeRendererL, p.ForeRendererR }) if (r != null) r.enabled = !far;
+        }
+
         public static PersonParts Build(Transform parent, string name)
         {
             var root = new GameObject(name);
@@ -129,12 +142,12 @@ namespace TaxiKmer.Driving
                 var arm = new GameObject(left ? "Bras gauche" : "Bras droit");
                 arm.transform.SetParent(root.transform, false);
                 var af = arm.AddComponent<MeshFilter>();
-                var ar = arm.AddComponent<MeshRenderer>();
+                var ar = arm.AddComponent<MeshRenderer>(); ar.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (left) { p.ArmL = arm.transform; p.ArmFilterL = af; p.ArmRendererL = ar; }
                 else { p.ArmR = arm.transform; p.ArmFilterR = af; p.ArmRendererR = ar; }
                 var fore = new GameObject("Avant-bras");
                 fore.transform.SetParent(arm.transform, false);
-                var ff = fore.AddComponent<MeshFilter>(); var fr = fore.AddComponent<MeshRenderer>();
+                var ff = fore.AddComponent<MeshFilter>(); var fr = fore.AddComponent<MeshRenderer>(); fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (left) { p.ForeL = fore.transform; p.ForeFilterL = ff; p.ForeRendererL = fr; }
                 else { p.ForeR = fore.transform; p.ForeFilterR = ff; p.ForeRendererR = fr; }
                 var leg = new GameObject(left ? "Jambe gauche" : "Jambe droite");
@@ -147,7 +160,7 @@ namespace TaxiKmer.Driving
                 var shin = new GameObject("Mollet");
                 shin.transform.SetParent(leg.transform, false);
                 shin.transform.localPosition = new Vector3(0f, -0.45f, 0f);
-                var sf = shin.AddComponent<MeshFilter>(); var sr = shin.AddComponent<MeshRenderer>();
+                var sf = shin.AddComponent<MeshFilter>(); var sr = shin.AddComponent<MeshRenderer>(); sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (left) { p.ShinL = shin.transform; p.ShinFilterL = sf; p.ShinRendererL = sr; }
                 else { p.ShinR = shin.transform; p.ShinFilterR = sf; p.ShinRendererR = sr; }
             }
