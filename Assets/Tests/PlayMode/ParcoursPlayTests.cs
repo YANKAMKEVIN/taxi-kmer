@@ -58,6 +58,7 @@ namespace TaxiKmer.PlayModeTests
         {
             Time.timeScale = 1f;
             BotInput.Clear();
+            RainView.Forced = false;
             StreetView.TitleDone = false;
             SaveService.DirectoryForTests = null;
             if (Directory.Exists(_saveDir)) Directory.Delete(_saveDir, true);
@@ -76,6 +77,7 @@ namespace TaxiKmer.PlayModeTests
         [UnityTest, Timeout(900000), Category("Parcours")]
         public IEnumerator Parcours_UneJourneeComplete_PuisLeJourSuivant()
         {
+            RainView.Forced = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1"; // journée sous la pluie : TAXI_PLUIE=1
             SceneManager.LoadScene("Monde");
             yield return Capture();
             yield return new WaitForSeconds(0.5f);
