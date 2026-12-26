@@ -25,8 +25,8 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Cover: 0.52
-    - _Scale: 0.0065
+    - _Cover: 0.42
+    - _Scale: 0.009
     m_Colors:
     - _Drift: {r: 7, g: 3, b: 0, a: 0}
     - _Haze: {r: 0.86, g: 0.84, b: 0.8, a: 1}
