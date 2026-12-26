@@ -306,6 +306,9 @@ namespace TaxiKmer.World
             var plazaSets = new Dictionary<Vector2Int, MeshSet>();
             foreach (var item in plaza.Items) StreetFurnitureBuilder.Build(GetSet(plazaSets, Cell(item.X, item.Z)), item);
             Emit(transform, "Mobilier de rue", plazaSets, false);
+            var plazaGround = new Dictionary<Vector2Int, MeshSet>();
+            foreach (var item in plaza.Items) StreetFurnitureBuilder.BuildGround(GetSet(plazaGround, Cell(item.X, item.Z)), item);
+            Emit(transform, "Sol de marché", plazaGround, false);
             CrowdSpots = plaza.Crowd;
             Debug.Log($"[TaxiKmer] Mobilier de rue : {plaza.Items.Count} éléments, {plaza.Crowd.Count} personnes.");
             var cityStyle = LoadStyle(); // atlas des façades photo

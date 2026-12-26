@@ -31,6 +31,50 @@ namespace TaxiKmer.Core.World
             }
         }
 
+        /// <summary>
+        /// Sol d'un lieu de marché (décalques, posés sous les routes) : terre foncée et piétinée sous chaque étal, flaque devant
+        /// une fois sur trois, rigole sombre le long de la rangée, dalle de ciment devant kiosques et abris.
+        /// </summary>
+        public static void BuildGround(MeshSet decals, FurnitureItem f)
+        {
+            var y = 0.012f + (f.Variant % 5) * 0.0012f;
+            switch (f.Kind)
+            {
+                case FurnitureKind.TarpStall:
+                {
+                    var (bx, bz) = At(f, 0f, 0.5f);
+                    Patch(decals[CitySlot.BlotchDark], bx, bz, 3.8f + (f.Variant % 3) * 0.4f, 3.2f, f, y);
+                    var (gx, gz) = At(f, 0f, -1.1f);
+                    Patch(decals[CitySlot.BlotchDark], gx, gz, 4.6f, 0.45f, f, y + 0.0005f); // rigole devant la rangée
+                    if (f.Variant % 3 == 0)
+                    {
+                        var (px, pz) = At(f, 0.4f, 1.9f);
+                        Patch(decals[CitySlot.Puddle], px, pz, 1.7f + (f.Variant % 4) * 0.2f, 1.0f, f, y + 0.001f);
+                    }
+                    break;
+                }
+                case FurnitureKind.Kiosk:
+                case FurnitureKind.Shelter:
+                {
+                    var (sx, sz) = At(f, 0f, 0.4f);
+                    WorldGeometry.AddBox(decals[CitySlot.RoofConcrete], sx, 0.025f, sz, 3.4f, 0.05f, 2.6f, f.DirX, f.DirZ);
+                    break;
+                }
+            }
+        }
+
+        private static void Patch(MeshData m, float cx, float cz, float w, float l, FurnitureItem f, float y)
+        {
+            Vec3 P(float u, float v) => new Vec3(cx + f.DirX * u + f.NormalX * v, y, cz + f.DirZ * u + f.NormalZ * v);
+            var ia = m.AddVertex(P(-w / 2, -l / 2), 0f, 0f);
+            var ib = m.AddVertex(P(w / 2, -l / 2), 1f, 0f);
+            var ic = m.AddVertex(P(w / 2, l / 2), 1f, 1f);
+            var id = m.AddVertex(P(-w / 2, l / 2), 0f, 1f);
+            var up = new Vec3(0, 1, 0);
+            m.AddTriangle(ia, ib, ic, up);
+            m.AddTriangle(ia, ic, id, up);
+        }
+
         private static (float x, float z) At(FurnitureItem f, float u, float w) => (f.X + f.DirX * u + f.NormalX * w, f.Z + f.DirZ * u + f.NormalZ * w);
 
         private static void Post(MeshData m, FurnitureItem f, float u, float w, float h, float thick = 0.07f)
@@ -52,6 +96,13 @@ namespace TaxiKmer.Core.World
                     var (lx, lz) = At(f, su, sw);
                     WorldGeometry.AddBox(wood, lx, 0.38f, lz, 0.06f, 0.76f, 0.06f, f.DirX, f.DirZ);
                 }
+            // Sacs et caisses empilés à côté de l'étal, sur le sol.
+            var side = f.Variant % 2 == 0 ? 1.35f : -1.35f;
+            for (var k = 0; k < 3; k++)
+            {
+                var (kx, kz) = At(f, side + (k % 2) * 0.12f, 0.1f + k * 0.18f);
+                WorldGeometry.AddBox(goods, kx, 0.17f + (k == 2 ? 0.34f : 0f), kz, 0.55f, 0.34f, 0.4f, f.DirX, f.DirZ);
+            }
             var (cx, cz) = At(f, -0.5f + (f.Variant % 3) * 0.5f, 0.1f);
             WorldGeometry.AddBox(wood, cx, 0.22f, cz, 0.5f, 0.4f, 0.6f, f.DirX, f.DirZ);
             // Marchandise : tas serrés de hauteurs variées, sur toute la table.
