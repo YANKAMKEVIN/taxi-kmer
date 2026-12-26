@@ -9,6 +9,8 @@ namespace TaxiKmer.Core.Traffic
         Taxi,
         /// <summary>Mototaxi (« bendskin ») : roule près du bord et se faufile.</summary>
         Moto,
+        /// <summary>Minibus (« clando », type HiAce) : long, lent, s'arrête rarement ; ne prend pas les clients du joueur.</summary>
+        Minibus,
     }
 
     /// <summary>Réglages d'un type de véhicule (modèle de suivi IDM : accélération, freinage, distance de sécurité).</summary>
@@ -43,6 +45,7 @@ namespace TaxiKmer.Core.Traffic
         public float[] vehiclesPerKmByHour = DefaultVehicleDensity();
         public VehicleKindConfig car = new VehicleKindConfig { share = 0.45f, desiredKmh = 50f, desiredKmhSpread = 8f, length = 4.3f, width = 1.75f };
         public VehicleKindConfig taxi = new VehicleKindConfig { share = 0.35f, desiredKmh = 45f, desiredKmhSpread = 6f, length = 4.4f, width = 1.72f, maxAccel = 1.8f };
+        public VehicleKindConfig minibus = new VehicleKindConfig { share = 0.08f, desiredKmh = 40f, desiredKmhSpread = 6f, length = 5.3f, width = 1.9f, maxAccel = 1.2f, comfortDecel = 2.2f, timeHeadway = 1.4f, minGap = 2.5f };
         public VehicleKindConfig moto = new VehicleKindConfig { share = 0.2f, desiredKmh = 50f, desiredKmhSpread = 10f, length = 2f, width = 0.8f, maxAccel = 2.5f, comfortDecel = 3f, timeHeadway = 0.8f, minGap = 1f };
 
         /// <summary>Écart de la voie à droite de l'axe de la chaussée (m).</summary>
@@ -138,6 +141,7 @@ namespace TaxiKmer.Core.Traffic
         {
             VehicleKind.Taxi => taxi,
             VehicleKind.Moto => moto,
+            VehicleKind.Minibus => minibus,
             _ => car,
         };
 

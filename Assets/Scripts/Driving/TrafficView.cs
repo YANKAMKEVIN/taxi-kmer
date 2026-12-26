@@ -51,6 +51,8 @@ namespace TaxiKmer.Driving
         {
             public GameObject Root;
             public Renderer Paint;
+            /// <summary>Rang de la peinture (et du bandeau de couleur, -1 s'il n'y en a pas) parmi les matériaux de la carrosserie.</summary>
+            public int PaintIndex, StripeIndex = -1;
             public Renderer Shirt;
             public VehicleKind Kind;
             /// <summary>Pivots de roue (berline modélisée) : tournent selon la vitesse.</summary>
@@ -67,6 +69,20 @@ namespace TaxiKmer.Driving
             new Color(0.92f, 0.92f, 0.9f), new Color(0.65f, 0.67f, 0.7f), new Color(0.1f, 0.1f, 0.11f),
             new Color(0.6f, 0.08f, 0.08f), new Color(0.12f, 0.22f, 0.45f), new Color(0.35f, 0.36f, 0.38f),
             new Color(0.75f, 0.72f, 0.62f), new Color(0.2f, 0.35f, 0.25f),
+            new Color(0.55f, 0.4f, 0.22f), new Color(0.08f, 0.35f, 0.4f), new Color(0.45f, 0.1f, 0.2f),
+            new Color(0.82f, 0.82f, 0.8f), new Color(0.3f, 0.3f, 0.45f),
+        };
+
+        private static readonly Color[] MotoPaints =
+        {
+            new Color(0.72f, 0.1f, 0.08f), new Color(0.08f, 0.08f, 0.09f), new Color(0.1f, 0.25f, 0.6f),
+            new Color(0.1f, 0.45f, 0.2f), new Color(0.85f, 0.45f, 0.08f), new Color(0.75f, 0.75f, 0.72f),
+        };
+
+        private static readonly Color[] Stripes =
+        {
+            new Color(0.1f, 0.5f, 0.22f), new Color(0.12f, 0.3f, 0.7f), new Color(0.8f, 0.15f, 0.12f),
+            new Color(0.9f, 0.55f, 0.08f), new Color(0.15f, 0.15f, 0.16f),
         };
 
         private static readonly Color[] Shirts =
@@ -146,12 +162,16 @@ namespace TaxiKmer.Driving
                     body = TakeVehicle(v.Kind);
                     _vehicles[v.Id] = body;
                     body.Root.GetComponent<TrafficVehicleMarker>().Id = v.Id;
-                    var paint = v.Kind == VehicleKind.Taxi ? TaxiYellow : CarPaints[v.Id % CarPaints.Length];
+                    var paint = v.Kind == VehicleKind.Taxi ? Jitter(TaxiYellow, v.Id)
+                        : v.Kind == VehicleKind.Moto ? MotoPaints[v.Id % MotoPaints.Length]
+                        : v.Kind == VehicleKind.Minibus ? new Color(0.9f, 0.9f, 0.88f)
+                        : Jitter(CarPaints[v.Id % CarPaints.Length], v.Id);
                     if (body.Paint != null)
                     {
-                        // La peinture est le premier matériau de la carrosserie (les autres : vitres, garnitures…).
                         var mats = body.Paint.sharedMaterials;
-                        mats[0] = VehicleModels.Glossy(MaterialFor(paint), VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic);
+                        var at = Mathf.Clamp(body.PaintIndex, 0, mats.Length - 1);
+                        mats[at] = VehicleModels.Dirty(VehicleModels.Glossy(MaterialFor(paint), VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic), v.Id);
+                        if (body.StripeIndex >= 0) mats[body.StripeIndex] = MaterialFor(Stripes[v.Id % Stripes.Length]);
                         body.Paint.sharedMaterials = mats;
                     }
                     if (body.Shirt != null)
@@ -198,7 +218,71 @@ namespace TaxiKmer.Driving
                 b.Root.SetActive(true);
                 return b;
             }
-            return kind == VehicleKind.Moto ? BuildMoto() : BuildCar(kind);
+            return kind == VehicleKind.Moto ? BuildMoto() : kind == VehicleKind.Minibus ? BuildMinibus() : BuildCar(kind);
+        }
+
+        /// <summary>Teinte légèrement différente d'un véhicule à l'autre (5 pas, pour ne pas multiplier les matériaux).</summary>
+        private static Color Jitter(Color c, int id)
+        {
+            var step = (id * 7 % 5) - 2; // -2..2
+            Color.RGBToHSV(c, out var h, out var sat, out var val);
+            return Color.HSVToRGB(Mathf.Repeat(h + step * 0.006f, 1f), Mathf.Clamp01(sat * (1f - step * 0.04f)), Mathf.Clamp01(val * (1f + step * 0.035f)));
+        }
+
+        /// <summary>Matériau d'un modèle de véhicule (Blender) d'après son nom ; la peinture et le bandeau sont remplacés au spawn.</summary>
+        private Material ModelMaterial(string n) => n switch
+        {
+            "Paint" => VehicleModels.Glossy(MaterialFor(Color.white), VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic),
+            "Stripe" => MaterialFor(Stripes[0]),
+            "Glass" => VehicleModels.Glossy(MaterialFor(Glass), VehicleModels.GlassSmoothness, VehicleModels.GlassMetallic),
+            "Trim" => MaterialFor(new Color(0.08f, 0.08f, 0.09f)),
+            "Headlight" => MaterialFor(new Color(0.95f, 0.93f, 0.85f)),
+            "Taillight" => MaterialFor(new Color(0.7f, 0.08f, 0.06f)),
+            "Interior" => MaterialFor(VehicleModels.InteriorColor),
+            "Rim" => MaterialFor(VehicleModels.RimColor),
+            _ => MaterialFor(Rubber),
+        };
+
+        /// <summary>Véhicule d'un modèle Blender : carrosserie, roues qui tournent (pivots posés aux essieux), boîte de collision.</summary>
+        private Body BuildModelled(VehicleAsset asset, string name, VehicleKind kind, (float x, float z)[] wheelPositions, float wheelRadius)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(transform, false);
+            var shape = new GameObject("Carrosserie");
+            shape.transform.SetParent(root.transform, false);
+            shape.AddComponent<MeshFilter>().sharedMesh = asset.Body;
+            var paint = shape.AddComponent<MeshRenderer>();
+            paint.sharedMaterials = VehicleModels.Resolve(asset.BodyMaterials, ModelMaterial);
+            var wheelMaterials = VehicleModels.Resolve(asset.WheelMaterials, ModelMaterial);
+            var wheels = new List<Transform>();
+            foreach (var (x, z) in wheelPositions)
+            {
+                var hub = new GameObject("Roue").transform;
+                hub.SetParent(root.transform, false);
+                hub.localPosition = new Vector3(x, wheelRadius, z);
+                var mesh = new GameObject("Roue 3D");
+                mesh.transform.SetParent(hub, false);
+                mesh.transform.localRotation = TaxiCar.WheelVisualRotation;
+                mesh.AddComponent<MeshFilter>().sharedMesh = asset.Wheel(x < 0f);
+                mesh.AddComponent<MeshRenderer>().sharedMaterials = wheelMaterials;
+                wheels.Add(hub);
+            }
+            return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels, PaintIndex = Mathf.Max(0, asset.IndexOf("Paint")), StripeIndex = asset.IndexOf("Stripe") };
+        }
+
+        private const string MinibusPath = "Models/Vehicles/minibus", MotoPath = "Models/Vehicles/moto";
+
+        /// <summary>Minibus (« clando ») : fourgon blanc à bandeau de couleur, vitres teintées, galerie de toit. Origine au sol, avant = +z.</summary>
+        private Body BuildMinibus()
+        {
+            var asset = VehicleAsset.Get(MinibusPath);
+            if (!asset.Available) return BuildCar(VehicleKind.Car);
+            var body = BuildModelled(asset, "Minibus", VehicleKind.Minibus,
+                new[] { (-0.81f, 1.55f), (0.81f, 1.55f), (-0.81f, -1.7f), (0.81f, -1.7f) }, 0.34f);
+            Decorate(body.Root.transform, 5.32f, 1.9f, false, _decorated++);
+            AddKinematicBox(body.Root, new Vector3(0f, 1.1f, 0f), new Vector3(1.9f, 2.0f, 5.3f));
+            GroundShadow.Add(body.Root.transform, 1.3f, 3.3f);
+            return body;
         }
 
         /// <summary>Berline en blocs : caisse peinte, habitacle vitré, bas de caisse et roues sombres. Origine au sol, avant = +z.</summary>
@@ -213,17 +297,7 @@ namespace TaxiKmer.Driving
             if (VehicleModels.Available)
             {
                 // Vrai modèle 3D de berline (Blender) : carrosserie, habitacle, roues séparées qui tournent avec la vitesse.
-                Material Pick(string n) => n switch
-                {
-                    "Paint" => VehicleModels.Glossy(MaterialFor(Color.white), VehicleModels.PaintSmoothness, VehicleModels.PaintMetallic),
-                    "Glass" => VehicleModels.Glossy(MaterialFor(Glass), VehicleModels.GlassSmoothness, VehicleModels.GlassMetallic),
-                    "Trim" => MaterialFor(new Color(0.08f, 0.08f, 0.09f)),
-                    "Headlight" => MaterialFor(new Color(0.95f, 0.93f, 0.85f)),
-                    "Taillight" => MaterialFor(new Color(0.7f, 0.08f, 0.06f)),
-                    "Interior" => MaterialFor(VehicleModels.InteriorColor),
-                    "Rim" => MaterialFor(VehicleModels.RimColor),
-                    _ => MaterialFor(Rubber),
-                };
+                Material Pick(string n) => ModelMaterial(n);
                 shape.AddComponent<MeshFilter>().sharedMesh = VehicleModels.Body;
                 paint = shape.AddComponent<MeshRenderer>();
                 paint.sharedMaterials = VehicleModels.Resolve(VehicleModels.BodyMaterialNames, Pick);
@@ -256,28 +330,41 @@ namespace TaxiKmer.Driving
             Decorate(root.transform, VehicleModels.Available ? 4.5f : 4.3f, 1.74f, kind == VehicleKind.Taxi, _decorated++);
             AddKinematicBox(root, new Vector3(0f, 0.75f, 0f), new Vector3(1.74f, 1.3f, 4.3f));
             GroundShadow.Add(root.transform, 1.15f, 2.75f);
-            return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels };
+            return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels, PaintIndex = VehicleModels.Available ? Mathf.Max(0, System.Array.IndexOf(VehicleModels.BodyMaterialNames, "Paint")) : 0 };
         }
 
         /// <summary>Mototaxi : moto sombre, conducteur assis (chemise de couleur). Origine au sol, avant = +z.</summary>
         private Body BuildMoto()
         {
-            var root = new GameObject("Mototaxi");
-            root.transform.SetParent(transform, false);
-            GroundShadow.Add(root.transform, 0.6f, 1.2f);
-            Part(root.transform, PrimitiveType.Cube, new Vector3(0f, 0.55f, 0f), new Vector3(0.32f, 0.45f, 1.7f), new Color(0.15f, 0.15f, 0.17f));
-            foreach (var z in new[] { -0.65f, 0.65f })
+            var asset = VehicleAsset.Get(MotoPath);
+            Body moto = null;
+            GameObject root;
+            if (asset.Available)
             {
-                var wheel = Part(root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.32f, z), new Vector3(0.64f, 0.06f, 0.64f), Rubber);
-                wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                moto = BuildModelled(asset, "Mototaxi", VehicleKind.Moto, new[] { (0f, 0.64f), (0f, -0.64f) }, 0.3f);
+                root = moto.Root;
+                GroundShadow.Add(root.transform, 0.75f, 1.7f);
+            }
+            else
+            {
+                root = new GameObject("Mototaxi");
+                root.transform.SetParent(transform, false);
+                GroundShadow.Add(root.transform, 0.6f, 1.2f);
+                Part(root.transform, PrimitiveType.Cube, new Vector3(0f, 0.55f, 0f), new Vector3(0.32f, 0.45f, 1.7f), new Color(0.15f, 0.15f, 0.17f));
+                foreach (var z in new[] { -0.65f, 0.65f })
+                {
+                    var wheel = Part(root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.32f, z), new Vector3(0.64f, 0.06f, 0.64f), Rubber);
+                    wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                }
             }
             // Conducteur et passager assis : silhouettes habillées, jambes repliées vers l'avant.
-            var driver = Seated(root.transform, "Conducteur", -0.05f, _decorated++);
+            var driver = Seated(root.transform, "Conducteur", asset.Available ? -0.2f : -0.05f, _decorated++);
             var shirt = driver.Body;
-            var passengerParts = Seated(root.transform, "Passager", -0.55f, _decorated++);
+            var passengerParts = Seated(root.transform, "Passager", asset.Available ? -0.62f : -0.55f, _decorated++);
             var passenger = passengerParts.Root;
             passenger.SetActive(false);
             AddKinematicBox(root, new Vector3(0f, 0.8f, 0f), new Vector3(0.6f, 1.6f, 2f));
+            if (moto != null) { moto.Shirt = shirt; moto.Passenger = passenger; return moto; }
             return new Body { Root = root, Shirt = shirt, Kind = VehicleKind.Moto, Passenger = passenger };
         }
 
@@ -286,8 +373,8 @@ namespace TaxiKmer.Driving
         {
             var p = PeopleMeshes.Build(parent, name);
             PeopleMeshes.Dress(p, 1, look * 3 + 1, Shirts[look % Shirts.Length], _materialFor ??= MaterialFor); // pas de pagne sur la moto
-            p.Root.transform.localPosition = new Vector3(0f, 0.85f - Core.World.PersonBuilder.HipHeight, z);
-            p.LegL.localRotation = p.LegR.localRotation = Quaternion.Euler(-75f, 0f, 0f);
+            p.Root.transform.localPosition = new Vector3(0f, (VehicleAsset.Get(MotoPath).Available ? 0.93f : 0.85f) - Core.World.PersonBuilder.HipHeight, z);
+            p.LegL.localRotation = p.LegR.localRotation = Quaternion.Euler(VehicleAsset.Get(MotoPath).Available ? -50f : -75f, 0f, 0f);
             return p;
         }
 

@@ -539,10 +539,11 @@ namespace TaxiKmer.Core.Traffic
 
         private VehicleKind PickKind()
         {
-            var total = _config.car.share + _config.taxi.share + _config.moto.share;
+            var total = _config.car.share + _config.taxi.share + _config.moto.share + _config.minibus.share;
             var r = _random.NextDouble() * Math.Max(total, 1e-6f);
             if (r < _config.car.share) return VehicleKind.Car;
             if (r < _config.car.share + _config.taxi.share) return VehicleKind.Taxi;
+            if (r < _config.car.share + _config.taxi.share + _config.minibus.share) return VehicleKind.Minibus;
             return VehicleKind.Moto;
         }
 

@@ -4,6 +4,7 @@
         "vehiclesPerKmByHour": [3, 2, 2, 2, 3, 6, 12, 20, 22, 15, 11, 10, 11, 11, 10, 11, 15, 21, 22, 16, 10, 7, 5, 4],
         "car": { "share": 0.45, "desiredKmh": 50, "desiredKmhSpread": 8, "length": 4.3, "width": 1.75, "maxAccel": 1.6, "comfortDecel": 2.5, "timeHeadway": 1.2, "minGap": 2 },
         "taxi": { "share": 0.35, "desiredKmh": 45, "desiredKmhSpread": 6, "length": 4.4, "width": 1.72, "maxAccel": 1.8, "comfortDecel": 2.5, "timeHeadway": 1.2, "minGap": 2 },
+        "minibus": { "share": 0.08, "desiredKmh": 40, "desiredKmhSpread": 6, "length": 5.3, "width": 1.9, "maxAccel": 1.2, "comfortDecel": 2.2, "timeHeadway": 1.4, "minGap": 2.5 },
         "moto": { "share": 0.2, "desiredKmh": 50, "desiredKmhSpread": 10, "length": 2, "width": 0.8, "maxAccel": 2.5, "comfortDecel": 3, "timeHeadway": 0.8, "minGap": 1 },
         "laneOffsetMeters": 1.7,
         "motoOffsetMeters": 3.1,

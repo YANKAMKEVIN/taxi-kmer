@@ -88,6 +88,41 @@ namespace TaxiKmer.Driving
             return m;
         }
 
+        private static Texture2D s_dirtLight, s_dirtHeavy;
+        private static readonly Dictionary<string, Material> Dirtied = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Copie de la peinture <paramref name="paint"/> avec la saleté (boue du bas de caisse, coulures, rouille) : la
+        /// texture multiplie la couleur. <paramref name="variant"/> change la texture (propre/sale) et son décalage, pour que
+        /// deux véhicules de même couleur ne se ressemblent pas. Sans texture (ressource absente) : la peinture telle quelle.
+        /// </summary>
+        public static Material Dirty(Material paint, int variant)
+        {
+            if (paint == null || !paint.HasProperty("_BaseMap")) return paint;
+            if (s_dirtLight == null) s_dirtLight = LoadDirt("vehicle_dirt_light");
+            if (s_dirtHeavy == null) s_dirtHeavy = LoadDirt("vehicle_dirt_heavy");
+            var heavy = (variant & 1) == 1;
+            var tex = heavy ? s_dirtHeavy : s_dirtLight;
+            if (tex == null) return paint;
+            var offset = (variant / 2 % 5) * 0.21f;
+            var key = $"{paint.GetInstanceID()}|{(heavy ? 'h' : 'l')}|{offset:F2}";
+            if (Dirtied.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(paint) { name = paint.name + (heavy ? " sale" : " poussière") };
+            m.SetTexture("_BaseMap", tex);
+            m.SetTextureOffset("_BaseMap", new Vector2(offset, 0f));
+            Dirtied[key] = m;
+            return m;
+        }
+
+        private static Texture2D LoadDirt(string name)
+        {
+            var t = Resources.Load<Texture2D>("Textures/" + name);
+            if (t == null) return null;
+            t.wrapModeU = TextureWrapMode.Repeat;
+            t.wrapModeV = TextureWrapMode.Clamp;
+            return t;
+        }
+
         public const float PaintSmoothness = 0.82f, PaintMetallic = 0.3f, GlassSmoothness = 0.96f, GlassMetallic = 0.85f;
 
         public static Color InteriorColor => new Color(0.16f, 0.14f, 0.12f);
