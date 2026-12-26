@@ -4,13 +4,14 @@ name: Jeu Unity (tests, parcours, APK)
 # s'active que par Unity Hub, donc pas sur les serveurs de GitHub. Sans Mac allumé, le travail attend dans la file.
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]   # les branches passent par pull_request : pas de double passage sur le même commit
   pull_request:
   workflow_dispatch:
 
+# Un seul passage Unity à la fois sur l'exécuteur (Unity n'aime pas deux instances) : groupe unique, sans annulation.
 concurrency:
-  group: unity-${{ github.ref }}
-  cancel-in-progress: true
+  group: unity-runner
+  cancel-in-progress: false
 
 env:
   UNITY: /Applications/Unity/Hub/Editor/6000.3.28f1/Unity.app/Contents/MacOS/Unity
@@ -32,7 +33,7 @@ jobs:
 
       - name: APK Android
         run: |
-          "$UNITY" -batchmode -nographics -projectPath . -buildTarget Android \
+          tools/ci/unity_lock.sh "$UNITY" -batchmode -nographics -projectPath . -buildTarget Android \
             -executeMethod TaxiKmer.EditorTools.BuildAndroid.Run -quit -logFile Logs/build.log
           grep "\[TaxiKmer\] Build" Logs/build.log
 
