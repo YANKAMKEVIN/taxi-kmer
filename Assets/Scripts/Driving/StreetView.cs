@@ -152,6 +152,7 @@ namespace TaxiKmer.Driving
             var trafficView = _trafficView = gameObject.AddComponent<TrafficView>();
             trafficView.baseMaterial = personMaterial;
             trafficView.City = City;
+            if (world != null) trafficView.AddCrowd(world.CrowdSpots);
             // Le taxi du joueur prend les mêmes détails que ceux de Yaoundé (plaques, baguette, pastille).
             trafficView.Decorate(taxi.transform, TaxiFactory.Length, TaxiFactory.Width, true, 0);
 

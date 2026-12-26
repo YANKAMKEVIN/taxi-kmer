@@ -68,6 +68,7 @@ namespace TaxiKmer.Core.DotnetTests
             ["city_style.json"] = typeof(TaxiKmer.Core.World.CityStyleConfig),
             ["roadside.json"] = typeof(TaxiKmer.Core.World.RoadsideConfig),
             ["frontage.json"] = typeof(TaxiKmer.Core.World.FrontageConfig),
+            ["plaza.json"] = typeof(TaxiKmer.Core.World.PlazaConfig),
         };
 
         [Test]
@@ -121,6 +122,26 @@ namespace TaxiKmer.Core.DotnetTests
                 if (field == null) { unknown.Add($"{where}.{p.Name}"); continue; }
                 CheckKeys(p.Value, field.FieldType, $"{where}.{p.Name}", unknown);
             }
+        }
+
+        [Test]
+        public void Plaza_HubsAreSane()
+        {
+            var plaza = Load<TaxiKmer.Core.World.PlazaConfig>("plaza.json");
+            Assert.IsNotEmpty(plaza.hubs);
+            Assert.That(plaza.stallSpacing, Is.InRange(1.5f, 6f));
+            Assert.That(plaza.roadMargin, Is.InRange(0.5f, 4f));
+            foreach (var h in plaza.hubs)
+            {
+                Assert.That(h.radius, Is.InRange(15f, 100f), h.name);
+                Assert.GreaterOrEqual(h.alongMeters, 0f, h.name);
+                Assert.That(h.stallRows, Is.InRange(0, 40), h.name);
+                Assert.That(h.crowd, Is.InRange(0, 120), h.name);
+                Assert.GreaterOrEqual(h.parasols + h.billboards + h.signs + h.shelters + h.kiosks, 0, h.name);
+            }
+            var stops = Load<StopsConfig>("stops_messassi_etoudi.json");
+            var last = stops.stops.Max(s => s.distanceAlongRouteMeters);
+            foreach (var h in plaza.hubs) Assert.LessOrEqual(h.alongMeters, last + 50f, $"{h.name} : au-delà du dernier arrêt de l'itinéraire");
         }
 
         [Test]

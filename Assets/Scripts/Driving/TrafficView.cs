@@ -415,6 +415,25 @@ namespace TaxiKmer.Driving
             }
         }
 
+        // ---------- Foule des marchés et carrefours ----------
+
+        /// <summary>Personnes debout (clients, badauds en groupes), immobiles : posées une fois, regardant leur point d'intérêt.</summary>
+        public void AddCrowd(IReadOnlyList<Core.World.CrowdSpot> spots)
+        {
+            var root = new GameObject("Foule").transform;
+            root.SetParent(transform, false);
+            foreach (var s in spots)
+            {
+                var person = PeopleMeshes.Build(root, "Passant");
+                var corpulence = s.Look % 7 < 2 ? 0 : s.Look % 7 > 4 ? 2 : 1;
+                PeopleMeshes.Dress(person, corpulence, s.Look, Shirts[s.Look % Shirts.Length], _materialFor ??= MaterialFor);
+                var face = new Vector3(s.FaceX, 0f, s.FaceZ);
+                person.Root.transform.SetPositionAndRotation(new Vector3(s.X, 0f, s.Z),
+                    face.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(face, Vector3.up) : Quaternion.identity);
+                GroundShadow.Add(person.Root.transform, 0.5f, 0.5f);
+            }
+        }
+
         // ---------- Piétons ----------
 
         private void SyncPeople()
