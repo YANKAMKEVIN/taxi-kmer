@@ -18,25 +18,54 @@ namespace TaxiKmer.Core.World
             return minH + (maxH - minH) * Math.Max(0f, Math.Min(1f, t));
         }
 
-        /// <summary>Mont isolé (gaussienne) planté dans l'anneau : angle central, demi-largeur (rad), hauteur de sa cime.</summary>
-        public static void AddPeak(MeshData m, float radius, float centerAngle, float halfWidth, float peakHeight, float baseY)
+        /// <summary>Mont isolé (gaussienne) planté dans l'anneau : angle central, demi-largeur (rad), hauteur de sa cime ; <paramref name="rows"/> rangées de sommets du pied à la cime.</summary>
+        public static void AddPeak(MeshData m, float radius, float centerAngle, float halfWidth, float peakHeight, float baseY, int rows = 1)
         {
-            const int n = 24;
-            var prevDown = -1; var prevUp = -1;
+            const int n = 48;
+            if (rows < 1) rows = 1;
+            var prev = new int[rows + 1];
             for (var i = 0; i <= n; i++)
             {
                 var a = centerAngle + (i / (float)n * 2f - 1f) * halfWidth * 2f;
                 var g = (float)Math.Exp(-Math.Pow((a - centerAngle) / halfWidth, 2));
                 float x = (float)Math.Cos(a) * radius * 0.995f, z = (float)Math.Sin(a) * radius * 0.995f;
                 var inward = new Vec3(-(float)Math.Cos(a), 0f, -(float)Math.Sin(a));
-                var d = m.AddVertex(new Vec3(x, baseY, z), 0f, 0f);
-                var u = m.AddVertex(new Vec3(x, baseY + (peakHeight - baseY) * g, z), 0f, 1f);
-                if (prevDown >= 0)
+                var cur = new int[rows + 1];
+                for (var r = 0; r <= rows; r++)
+                    cur[r] = m.AddVertex(new Vec3(x, baseY + (baseY + (peakHeight - baseY) * g - baseY) * (r / (float)rows), z), i / (float)n, r / (float)rows);
+                if (i > 0)
+                    for (var r = 0; r < rows; r++)
+                    {
+                        m.AddTriangle(prev[r], prev[r + 1], cur[r + 1], inward);
+                        m.AddTriangle(prev[r], cur[r + 1], cur[r], inward);
+                    }
+                prev = cur;
+            }
+        }
+
+        /// <summary>Anneau à <paramref name="rows"/> rangées de sommets (couleurs par sommet : taches d'arbres sur les pentes).</summary>
+        public static void BuildGrid(MeshData m, float radius, float baseY, float minH, float maxH, int segments, int seed, int rows)
+        {
+            if (segments < 8) segments = 8;
+            if (rows < 1) rows = 1;
+            var ids = new int[segments, rows + 1];
+            for (var i = 0; i < segments; i++)
+            {
+                var a = (float)(i * 2.0 * Math.PI / segments);
+                float x = (float)Math.Cos(a) * radius, z = (float)Math.Sin(a) * radius;
+                var top = Height(a, minH, maxH, seed);
+                for (var r = 0; r <= rows; r++)
+                    ids[i, r] = m.AddVertex(new Vec3(x, baseY + (top - baseY) * (r / (float)rows), z), i / (float)segments, r / (float)rows);
+            }
+            for (var i = 0; i < segments; i++)
+            {
+                var j = (i + 1) % segments;
+                var inward = new Vec3(-(float)Math.Cos((i + 0.5) * 2.0 * Math.PI / segments), 0f, -(float)Math.Sin((i + 0.5) * 2.0 * Math.PI / segments));
+                for (var r = 0; r < rows; r++)
                 {
-                    m.AddTriangle(prevDown, prevUp, u, inward);
-                    m.AddTriangle(prevDown, u, d, inward);
+                    m.AddTriangle(ids[i, r], ids[i, r + 1], ids[j, r + 1], inward);
+                    m.AddTriangle(ids[i, r], ids[j, r + 1], ids[j, r], inward);
                 }
-                prevDown = d; prevUp = u;
             }
         }
 

@@ -29,6 +29,7 @@ namespace TaxiKmer.Driving
             public GameObject Root;
             public GameObject AcceptedMark;
             public Transform Ring;
+            public Transform Arm;
         }
 
         private const int RingSegments = 16;
@@ -108,6 +109,10 @@ namespace TaxiKmer.Driving
                     person.Ring.localScale = new Vector3(k, 1f, k);
                 }
                 if (c.Calling) _calling.Add(c);
+                // Il lève le bras et l'agite tant qu'il appelle (pas une fois accepté : il attend, bras baissé).
+                var waving = c.Calling && !accepted && showBubbles;
+                if (person.Arm.gameObject.activeSelf != waving) person.Arm.gameObject.SetActive(waving);
+                if (waving) person.Arm.localRotation = Quaternion.Euler(0f, 0f, 168f + 16f * Mathf.Sin(Time.time * 9f + person.Root.GetHashCode()));
             }
             if (!showBubbles) _calling.Clear(); // menu ou pause : aucune bulle par-dessus
             // Le plus proche d'abord : sa bulle reste à sa place, les suivantes montent si elles la chevauchent.
@@ -154,7 +159,13 @@ namespace TaxiKmer.Driving
             Part(mark.transform, PrimitiveType.Cube, new Vector3(0f, 0.02f, _sideOffset - _taxi.laneOffset), new Vector3(8f, 0.02f, 2.4f),
                 new Color(1f, 0.85f, 0.2f));
             mark.SetActive(false);
-            return new Person { Root = root, AcceptedMark = mark, Ring = ring };
+            // Bras droit levé qui salue le taxi quand le client appelle : pivot à l'épaule, caché tant qu'il n'appelle pas.
+            var arm = new GameObject("Bras qui appelle").transform;
+            arm.SetParent(root.transform, false);
+            arm.localPosition = new Vector3(0.24f, 1.42f, 0.04f);
+            Part(arm, PrimitiveType.Capsule, new Vector3(0f, 0.3f, 0f), new Vector3(0.1f, 0.3f, 0.1f), new Color(0.3f, 0.19f, 0.13f));
+            arm.gameObject.SetActive(false);
+            return new Person { Root = root, AcceptedMark = mark, Ring = ring, Arm = arm };
         }
 
         /// <summary>Le passager déposé descend à droite du taxi, puis disparaît.</summary>
