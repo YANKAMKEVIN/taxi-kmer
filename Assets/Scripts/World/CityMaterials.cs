@@ -20,6 +20,8 @@ namespace TaxiKmer.World
             "Patch", "Pothole",
             // Lot visible 3 bis (30 à 40).
             "LeafCard", "FrondCard", "BananaCard", "GrassCard", "Grime", "Shadow", "BlotchDark", "BlotchLight", "BlotchGreen", "Tyres", "Puddle",
+            // Lot visible 11 (41 à 45) : marchandises.
+            "GoodsRed", "GoodsGreen", "GoodsYellow", "GoodsOrange", "GoodsBeige",
         };
 
         public static Material Slot(int slot, Material fallback)

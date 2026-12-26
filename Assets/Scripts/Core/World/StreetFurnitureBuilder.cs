@@ -109,7 +109,6 @@ namespace TaxiKmer.Core.World
                 WorldGeometry.AddBox(set[CitySlot.Lamp], gx, 0.62f, gz, 0.5f, 0.02f, 0.06f, f.DirX, f.DirZ);           // brochettes
             }
             var wood = set.Get(PropBuilder.Stall);
-            var goods = set.Get(PropBuilder.Goods);
             // Table et ses pieds, caisses dessous.
             var (tx, tz) = At(f, 0f, 0.15f);
             WorldGeometry.AddBox(wood, tx, 0.8f, tz, 0.95f, 0.07f, 2.1f, f.DirX, f.DirZ);
@@ -121,18 +120,18 @@ namespace TaxiKmer.Core.World
                 }
             // Sacs et caisses empilés à côté de l'étal, sur le sol.
             var side = f.Variant % 2 == 0 ? 1.35f : -1.35f;
-            for (var k = 0; k < 3; k++)
-            {
-                var (kx, kz) = At(f, side + (k % 2) * 0.12f, 0.1f + k * 0.18f);
-                WorldGeometry.AddBox(goods, kx, 0.17f + (k == 2 ? 0.34f : 0f), kz, 0.55f, 0.34f, 0.4f, f.DirX, f.DirZ);
-            }
+            var (sx, sz) = At(f, side, 0.1f);
+            MarketGoods.RiceSack(set, sx, sz, f.DirX, f.DirZ, 1);            // deux sacs de riz l'un sur l'autre
+            var (sx2, sz2) = At(f, side + 0.14f, 0.52f);
+            MarketGoods.RiceSack(set, sx2, sz2, f.DirX, f.DirZ, 0);
             var (cx, cz) = At(f, -0.5f + (f.Variant % 3) * 0.5f, 0.1f);
             WorldGeometry.AddBox(wood, cx, 0.22f, cz, 0.5f, 0.4f, 0.6f, f.DirX, f.DirZ);
             // Marchandise : tas serrés de hauteurs variées, sur toute la table.
-            for (var k = 0; k < 7; k++)
+            for (var k = 0; k < 5; k++)
             {
-                var (gx, gz) = At(f, -0.9f + k * 0.3f, 0.18f + ((k + f.Variant) % 2) * 0.12f);
-                WorldGeometry.AddBox(goods, gx, 0.84f + (0.07f + 0.05f * ((k * 5 + f.Variant) % 4)), gz, 0.3f, 0.14f + 0.1f * ((k * 5 + f.Variant) % 4), 0.28f, f.DirX, f.DirZ);
+                var (gx, gz) = At(f, -0.84f + k * 0.42f, 0.18f + ((k + f.Variant) % 2) * 0.1f);
+                var kind = k % 2 == 0 ? f.Variant % MarketGoods.Kinds : (f.Variant + 2) % MarketGoods.Kinds; // chaque étal a sa spécialité
+                MarketGoods.OnTable(set, kind, f.Variant * 7 + k, gx, 0.835f, gz, f.DirX, f.DirZ);
             }
             // Quatre perches : l'arrière plus haut que l'avant, la bâche penche vers les clients.
             const float hb = 2.65f, hf = 2.05f;

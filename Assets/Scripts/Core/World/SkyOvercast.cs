@@ -6,3 +6,12 @@ namespace TaxiKmer.Core.World
         public static float Level;
     }
 }
+
+namespace TaxiKmer.Core.World
+{
+    /// <summary>Interrupteur de comparaison : coupe étalonnage, bloom, vignette et occlusion ambiante (captures « sans post-traitement »).</summary>
+    public static class PostFxSwitch
+    {
+        public static bool Off;
+    }
+}

@@ -42,6 +42,12 @@ namespace TaxiKmer.Core.World
         BlotchGreen = 38,
         Tyres = 39,
         Puddle = 40,
+        // 41 à 45 : lot « visible 11 » — couleurs des marchandises (MarketGoods).
+        GoodsRed = 41,
+        GoodsGreen = 42,
+        GoodsYellow = 43,
+        GoodsOrange = 44,
+        GoodsBeige = 45,
     }
 
     /// <summary>Réglages de l'habillage des bâtiments (city_style.json), valeurs par défaut de Claude à valider sur captures.</summary>

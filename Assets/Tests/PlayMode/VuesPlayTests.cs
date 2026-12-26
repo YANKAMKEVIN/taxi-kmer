@@ -35,6 +35,12 @@ namespace TaxiKmer.PlayModeTests
             yield return new WaitForSeconds(1f);
             var taxi = Object.FindFirstObjectByType<TaxiCar>();
             var cam = Camera.main;
+            // TAXI_SANS_POST=1 : même vue sans post-traitement ni occlusion ambiante (pour la planche avec/sans).
+            if (System.Environment.GetEnvironmentVariable("TAXI_SANS_POST") == "1")
+            {
+                TaxiKmer.Core.World.PostFxSwitch.Off = true;
+                yield return null;
+            }
             Shoot(cam, Path.Combine(dir, tag + "_conduite.png"));
             var chase0 = cam.GetComponent<ChaseCamera>();
             if (chase0 != null) chase0.enabled = false;

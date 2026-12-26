@@ -86,6 +86,12 @@ namespace TaxiKmer.Rendering
             if (_clouds != null) Destroy(_clouds.gameObject);
         }
 
+        /// <summary>Coupe tout le post-traitement (captures « sans » et comparaisons).</summary>
+        public static bool PostOff { get => PostFxSwitch.Off; set => PostFxSwitch.Off = value; }
+        private bool _postWasOff;
+        private WhiteBalance _white;
+        private Vignette _vignette;
+
         private void BuildVolume()
         {
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -94,11 +100,14 @@ namespace TaxiKmer.Rendering
             tone.mode.Override(TonemappingMode.Neutral);
             _color = profile.Add<ColorAdjustments>(true);
             _color.contrast.Override(14f);
+            _color.colorFilter.Override(Color.white);
             _color.saturation.Override(16f);
             _color.postExposure.Override(0f);
             var white = profile.Add<WhiteBalance>(true);
+            _white = white;
             white.temperature.Override(6f); // un peu chaud : poussière rouge, soleil tropical
             var vignette = profile.Add<Vignette>(true);
+            _vignette = vignette;
             vignette.intensity.Override(0.18f);
             vignette.smoothness.Override(0.5f);
             _bloom = profile.Add<Bloom>(true);
@@ -169,6 +178,24 @@ namespace TaxiKmer.Rendering
                 if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1.6f, 1.05f, s.SkyBrightness));
             }
             _color.postExposure.value = s.Exposure;
+            // Étalonnage par heure : plus chaud et contrasté au soleil bas, doré au crépuscule, froid la nuit (Core/World/ColorGrade).
+            var grade = ColorGrade.At(s);
+            _white.temperature.value = grade.Temperature;
+            _color.contrast.value = grade.Contrast;
+            _color.saturation.value = grade.Saturation;
+            _color.colorFilter.value = new Color(grade.Filter.R, grade.Filter.G, grade.Filter.B);
+            _vignette.intensity.value = grade.Vignette;
+            if (_volume.enabled == PostOff) _volume.enabled = !PostOff && _qualityName != "Bas";
+            if (_postWasOff != PostOff)
+            {
+                _postWasOff = PostOff;
+                // Occlusion ambiante : fonctionnalité de rendu de l'asset URP courant (réflexion, une fois par bascule).
+                var urp = UniversalRenderPipeline.asset;
+                var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                if (urp != null && field != null)
+                    foreach (var data in (ScriptableRendererData[])field.GetValue(urp))
+                        if (data != null) foreach (var f in data.rendererFeatures) if (f != null) f.SetActive(!PostOff);
+            }
             // Le ciel change avec l'heure : on rafraîchit les reflets de temps en temps (coût d'un petit cube de ciel).
             if (Time.unscaledTime >= _nextReflection)
             {
@@ -184,7 +211,9 @@ namespace TaxiKmer.Rendering
             _volume.enabled = !low;
             Shader.SetGlobalFloat("_TaxiWind", low ? 0f : 1f); // vent des feuillages (shader TaxiKmer/Foliage)
             if (_clouds != null) _clouds.gameObject.SetActive(!low);
-            _bloom.active = quality == "Haut";
+            _bloom.active = !low; // léger au niveau Moyen, un peu plus fort au niveau Haut
+            _bloom.intensity.value = quality == "Haut" ? 0.28f : 0.16f;
+            _bloom.threshold.value = quality == "Haut" ? 1.1f : 1.25f;
             foreach (var cam in Camera.allCameras)
             {
                 var data = cam.GetUniversalAdditionalCameraData();

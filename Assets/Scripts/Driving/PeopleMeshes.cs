@@ -12,6 +12,11 @@ namespace TaxiKmer.Driving
         public MeshFilter BodyFilter;
         public MeshRenderer Body;
         public Transform LegL, LegR;
+        /// <summary>Bras qui pendent et se balancent à l'inverse des jambes (modèle Blender seulement ; null avec le repli procédural).</summary>
+        public Transform ArmL, ArmR;
+        public MeshFilter ArmFilterL, ArmFilterR;
+        public MeshRenderer ArmRendererL, ArmRendererR;
+        public Transform BodyTransform;
         public MeshFilter LegFilterL, LegFilterR;
         public MeshRenderer LegRendererL, LegRendererR;
         public float Phase;
@@ -44,9 +49,12 @@ namespace TaxiKmer.Driving
 
         public static readonly Color Hair = new Color(0.06f, 0.05f, 0.05f);
 
+        public static int Outfit(int look) => PersonLook.Outfit(look);
+        public static int Hairstyle(int look, int outfit) => PersonLook.Hairstyle(look, outfit);
+
         private static int Key(int corpulence, bool dress) => corpulence * 2 + (dress ? 1 : 0);
 
-        // Modèles 3D (Blender, tools/art/blender/people.py) : Body_<corpulence>_<robe>, Leg_<corpulence>_<robe>.
+        // Modèles 3D (Blender, tools/art/blender/people.py) : Body_<corpulence>_<tenue>_<coiffure>, Leg_<corpulence>_<tenue>, Arm_<corpulence>_<tenue>_<côté>.
         private static bool s_modelsLoaded;
         private static readonly Dictionary<string, Mesh> ModelMeshes = new Dictionary<string, Mesh>();
         private static readonly Dictionary<string, string[]> ModelMaterials = new Dictionary<string, string[]>();
@@ -78,6 +86,11 @@ namespace TaxiKmer.Driving
             return r;
         }
 
+        private static bool HasModel(string name) { LoadModels(); return ModelMeshes.ContainsKey(name); }
+        private static string BodyName(int c, int outfit, int hair) => $"Body_{c}_{outfit}_{hair}";
+        private static string LegName(int c, int outfit) => $"Leg_{c}_{outfit}";
+        private static string ArmName(int c, int outfit, int side) => $"Arm_{c}_{outfit}_{side}";
+
         public static Mesh Body(int corpulence, bool dress)
         {
             LoadModels();
@@ -106,8 +119,15 @@ namespace TaxiKmer.Driving
             body.transform.SetParent(root.transform, false);
             p.BodyFilter = body.AddComponent<MeshFilter>();
             p.Body = body.AddComponent<MeshRenderer>();
+            p.BodyTransform = body.transform;
             foreach (var left in new[] { true, false })
             {
+                var arm = new GameObject(left ? "Bras gauche" : "Bras droit");
+                arm.transform.SetParent(root.transform, false);
+                var af = arm.AddComponent<MeshFilter>();
+                var ar = arm.AddComponent<MeshRenderer>();
+                if (left) { p.ArmL = arm.transform; p.ArmFilterL = af; p.ArmRendererL = ar; }
+                else { p.ArmR = arm.transform; p.ArmFilterR = af; p.ArmRendererR = ar; }
                 var leg = new GameObject(left ? "Jambe gauche" : "Jambe droite");
                 leg.transform.SetParent(root.transform, false);
                 leg.transform.localPosition = new Vector3(left ? -0.1f : 0.1f, PersonBuilder.HipHeight, 0f);
@@ -119,16 +139,38 @@ namespace TaxiKmer.Driving
             return p;
         }
 
-        /// <summary>Habille une silhouette d'après son « look » (tiré par la logique) : corpulence, tenue, couleurs.</summary>
+        /// <summary>Habille une silhouette d'après son « look » (tiré par la logique) : corpulence, tenue, coiffure, couleurs.</summary>
         public static void Dress(PersonParts p, int corpulence, int look, Color top, Func<Color, Material> material)
         {
-            var dress = look % 3 == 0; // une personne sur trois en pagne ou en robe
-            p.BodyFilter.sharedMesh = Body(corpulence, dress);
-            p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = Leg(corpulence, dress);
+            var outfit = Outfit(look);
+            var hair = Hairstyle(look, outfit);
+            var dress = outfit == 1;
             var skin = material(Skins[(look / 3) % Skins.Length]);
             var bottom = material(dress ? Wax[(look / 2) % Wax.Length] : Bottoms[(look / 5) % Bottoms.Length]);
             var mats = new[] { skin, material(top), bottom, material(Hair) };
-            LoadModels();
+            var legX = corpulence == 2 ? 0.13f : corpulence == 0 ? 0.08f : 0.1f;
+            p.LegL.localPosition = new Vector3(-legX, PersonBuilder.HipHeight, 0f);
+            p.LegR.localPosition = new Vector3(legX, PersonBuilder.HipHeight, 0f);
+            if (HasModel(BodyName(corpulence, outfit, hair)))
+            {
+                p.BodyFilter.sharedMesh = ModelMeshes[BodyName(corpulence, outfit, hair)];
+                p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = ModelMeshes[LegName(corpulence, outfit)];
+                p.Body.sharedMaterials = ModelMats(BodyName(corpulence, outfit, hair), mats[0], mats[1], mats[2], mats[3]);
+                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(LegName(corpulence, outfit), mats[0], mats[1], mats[2], mats[3]);
+                var shoulderX = 0.205f * (corpulence == 0 ? 0.82f : corpulence == 2 ? 1.32f : 1f);
+                p.ArmFilterL.sharedMesh = ModelMeshes[ArmName(corpulence, outfit, 0)];
+                p.ArmFilterR.sharedMesh = ModelMeshes[ArmName(corpulence, outfit, 1)];
+                p.ArmRendererL.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 0), mats[0], mats[1], mats[2], mats[3]);
+                p.ArmRendererR.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 1), mats[0], mats[1], mats[2], mats[3]);
+                p.ArmL.localPosition = new Vector3(-shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
+                p.ArmR.localPosition = new Vector3(shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
+                p.ArmL.gameObject.SetActive(true); p.ArmR.gameObject.SetActive(true);
+                return;
+            }
+            // Repli : anciens modèles (Body_<c>_<robe>) ou silhouette procédurale ; les bras sont alors cuits dans le corps.
+            p.ArmL.gameObject.SetActive(false); p.ArmR.gameObject.SetActive(false);
+            p.BodyFilter.sharedMesh = Body(corpulence, dress);
+            p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = Leg(corpulence, dress);
             if (ModelMaterials.ContainsKey(ModelName("Body", corpulence, dress)))
             {
                 p.Body.sharedMaterials = ModelMats(ModelName("Body", corpulence, dress), mats[0], mats[1], mats[2], mats[3]);
@@ -139,9 +181,6 @@ namespace TaxiKmer.Driving
                 p.Body.sharedMaterials = mats;
                 p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = mats;
             }
-            var legX = corpulence == 2 ? 0.13f : corpulence == 0 ? 0.08f : 0.1f;
-            p.LegL.localPosition = new Vector3(-legX, PersonBuilder.HipHeight, 0f);
-            p.LegR.localPosition = new Vector3(legX, PersonBuilder.HipHeight, 0f);
         }
 
         /// <summary>Balance les jambes selon le chemin parcouru (immobile : jambes droites).</summary>
@@ -151,6 +190,14 @@ namespace TaxiKmer.Driving
             var a = PersonBuilder.Swing(p.Phase, speed, true);
             p.LegL.localRotation = Quaternion.Euler(a, 0f, 0f);
             p.LegR.localRotation = Quaternion.Euler(-a, 0f, 0f);
+            // Bras à contre-temps des jambes (amplitude réduite, nulle à l'arrêt) et léger balancement du buste.
+            var k = Mathf.Clamp01(Mathf.Abs(a) / 6f);
+            if (p.ArmL != null && p.ArmL.gameObject.activeSelf)
+            {
+                p.ArmL.localRotation = Quaternion.Euler(-a * 0.8f, 0f, 2f * k);
+                p.ArmR.localRotation = Quaternion.Euler(a * 0.8f, 0f, -2f * k);
+                p.BodyTransform.localRotation = Quaternion.Euler(0f, -a * 0.12f, 0f);
+            }
         }
     }
 }

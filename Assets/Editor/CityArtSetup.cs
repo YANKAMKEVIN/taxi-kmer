@@ -49,6 +49,11 @@ namespace TaxiKmer.EditorTools
             ("Sidewalk", "concrete_pavement", new Color(0.95f, 0.88f, 0.8f), 0.2f), // trottoir, poussière rouge
             ("Patch", "asphalt_03", new Color(0.32f, 0.31f, 0.3f), 0.1f),   // caniveaux, pièces de réfection
             ("Pothole", "asphalt_03", new Color(0.12f, 0.11f, 0.1f), 0.05f), // nids-de-poule
+            ("GoodsRed", "grey_plaster_02", new Color(0.86f, 0.14f, 0.1f), 0.4f),      // tomates, piments
+            ("GoodsGreen", "grey_plaster_02", new Color(0.36f, 0.62f, 0.2f), 0.3f),    // plantains verts
+            ("GoodsYellow", "grey_plaster_02", new Color(0.95f, 0.78f, 0.18f), 0.3f),  // plantains mûrs, oignons, citrons
+            ("GoodsOrange", "grey_plaster_02", new Color(0.95f, 0.42f, 0.08f), 0.5f),  // bassines en plastique
+            ("GoodsBeige", "grey_plaster_02", new Color(0.82f, 0.72f, 0.52f), 0.1f),   // sacs de toile (riz)
         };
 
         [MenuItem("Taxi Kmer/Matériaux du monde")]
