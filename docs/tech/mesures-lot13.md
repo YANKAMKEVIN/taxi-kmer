@@ -26,7 +26,7 @@ Pas de nombre d'appels de dessin : le compteur d'Unity n'est pas disponible en m
 - **Le surcoût vient du nombre d'objets** : ~210 → ~770 objets visibles à Moyen. Cause : les silhouettes. Moyen voit ~54 personnes (contre ~15 ; la foule immobile des marchés compte 112 silhouettes) et chacune est faite de ~9 pièces (corps, 2 cuisses, 2 mollets, 2 bras, 2 avant-bras) plus un disque d'ombre : lot 12 (personnages articulés) et foule des lots 5 à 9.
 - **Réduction faite** : au-delà de 25 m, bras et avant-bras (piétons et foule) ne sont plus dessinés ; les membres ne projettent plus d'ombre. Effet : ~770 → ~590 objets visibles à Moyen ; temps d'image environ moitié moindre à Moyen, sec (30 → 16 ms moy), mais le surcoût reste ~3× celui d'avant.
 - **Reste à faire (non fait, à décider)** : (1) fusionner chaque personne immobile de la foule en un seul rendu (maillage cuit, 112 × 9 → 112 × 1) ; (2) retirer au loin le disque d'ombre de contact (~57 à Moyen) et les mollets des silhouettes lointaines ; (3) vérifier les roues (~60 « Roue D » visibles) et le trafic. La pluie ajoute ~4 000 particules (contre ~330 sec) : surcoût moyen de ~+8 ms (bruité) à Moyen sur Mac ; Bas ne garde que le sol mouillé.
-- **Bas** coûte ~2× moins que Moyen et ~3× moins que Haut : les effets coûteux (ombres, nuages, oiseaux, fumées, gouttes) sont bien coupés.
+- **Bas** coûte ~2× moins que Moyen et Haut (~9 ms contre 16 et 20 après réduction ; mais il a lui aussi doublé : ~5 ms avant) : les effets coûteux (ombres, nuages, oiseaux, fumées, gouttes) sont bien coupés.
 
 ## Qualité Bas/Moyen/Haut (captures)
 
