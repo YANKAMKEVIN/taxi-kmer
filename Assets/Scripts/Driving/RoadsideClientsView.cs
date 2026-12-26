@@ -216,9 +216,13 @@ namespace TaxiKmer.Driving
             var textW = bubble.Text.preferredWidth;
             var size = new Vector2(pad + iconSlot + pad * 0.6f + textW + pad, font * 1.6f);
             var pointer = font * 0.45f;
+            var x = ScreenFit.ClampCenter(screen.x, size.x, Screen.width, h * 0.02f); // jamais coupée au bord de l'écran
 
-            var pos = new Vector2(screen.x, Mathf.Min(screen.y + pointer * 0.7f, h * 0.8f - font * 1.6f)); // jamais sur la jauge ni la frise du haut
-            for (var guard = 0; guard < 10; guard++)
+            var pos = new Vector2(x, Mathf.Min(screen.y + pointer * 0.7f, h * 0.8f - font * 1.6f)); // jamais sur la jauge ni la frise du haut
+            var cap = h * 0.8f - size.y; // plafond : sous la jauge et la frise du haut
+            var startY = pos.y;
+            var up = true; // les bulles montent ; au plafond, elles repartent vers le bas
+            for (var guard = 0; guard < 12; guard++)
             {
                 var r = new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y);
                 var overlap = false;
@@ -226,8 +230,13 @@ namespace TaxiKmer.Driving
                 {
                     if (!p.Overlaps(r)) continue;
                     overlap = true;
-                    pos.y = p.yMax + 2f;
-                    if (pos.y + size.y > h * 0.8f) pos.y = Mathf.Max(0f, p.yMin - size.y - 2f); // plus de place au-dessus : sous la bulle
+                    if (up)
+                    {
+                        pos.y = p.yMax + 2f;
+                        if (pos.y > cap) { up = false; pos.y = Mathf.Max(0f, startY - size.y - 2f); }
+                    }
+                    else pos.y = Mathf.Max(0f, p.yMin - size.y - 2f);
+                    break;
                 }
                 if (!overlap) { _placed.Add(r); break; }
             }

@@ -278,6 +278,7 @@ namespace TaxiKmer.Driving
             ApplyMenu(_menuView.Update(Street.DayFinished ? MenuScreen.None : _menu.Screen, _settings, shift.Cabin.PassengerCount,
                 _police != null && _menu.Screen == MenuScreen.Pause ? _police.Police.Papers.Summary(_police.Police.Day) : "", pending), pending); // texte construit seulement quand la pause l'affiche
             if (controls.PauseTriggered && !Street.DayFinished && _menu.Pause()) SetTimeStopped(true);
+            controls.Overlay.gameObject.SetActive(!_menu.Frozen); // pause, réglages, titre : le HUD se masque
             controls.Locked = _menu.Frozen || _summaryView != null || (_police != null && _police.Active);
             // Écran titre (et ses réglages) : le jeu reste visible derrière, mais pas le HUD de conduite par-dessus.
             var onTitle = _menu.Screen == MenuScreen.Title || (_menu.Screen == MenuScreen.Settings && !_menu.TimeStopped);

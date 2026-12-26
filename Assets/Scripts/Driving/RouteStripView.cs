@@ -117,10 +117,10 @@ namespace TaxiKmer.Driving
             var left = h * 0.6f;
             var right = size.x - h * 0.42f;
             var panelW = Mathf.Max(h * 0.5f, right - left);
-            UiKit.PlaceTopLeft(_panel.rectTransform, left, h * 0.035f, panelW, h * 0.11f);
+            UiKit.PlaceTopLeft(_panel.rectTransform, left, h * 0.035f, panelW, h * 0.135f);
             _x0 = left + h * 0.04f;
             _width = Mathf.Max(h * 0.4f, panelW - h * 0.08f);
-            _lineY = h * 0.1f;
+            _lineY = h * 0.118f;
             Place(_line, _x0 + _width / 2f, _lineY, _width, h * 0.006f);
 
             var fontPx = Mathf.RoundToInt(h * 0.026f);
@@ -138,7 +138,7 @@ namespace TaxiKmer.Driving
             {
                 var row = placed[i].Row;
                 _labels[i].enabled = !placed[i].Hidden;
-                UiKit.PlaceTopLeft(_labels[i].rectTransform, _x0 + placed[i].Left, h * (0.042f + 0.024f * row), widths[i] + 2f, h * 0.028f);
+                UiKit.PlaceTopLeft(_labels[i].rectTransform, _x0 + placed[i].Left, h * (0.04f + 0.03f * row), widths[i] + 2f, h * 0.028f);
             }
         }
 
