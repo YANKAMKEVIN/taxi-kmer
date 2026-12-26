@@ -88,7 +88,31 @@ namespace TaxiKmer.Rendering
 
         /// <summary>Coupe tout le post-traitement (captures « sans » et comparaisons).</summary>
         public static bool PostOff { get => PostFxSwitch.Off; set => PostFxSwitch.Off = value; }
-        private bool _postWasOff;
+        private string _modeApplied = "?";
+        private Tonemapping _tone;
+
+        /// <summary>Active seulement les effets du mode demandé (PostFxSwitch.Mode) ; null = tout, comme en jeu.</summary>
+        private void ApplyPostMode()
+        {
+            var mode = PostFxSwitch.Mode;
+            if (_modeApplied == mode) return;
+            _modeApplied = mode;
+            bool Is(string m) => mode == null || mode == m;
+            var low = _qualityName == "Bas";
+            _volume.enabled = !low && mode != "none" && mode != "ssao";
+            if (_tone != null) _tone.active = Is("tonemap");
+            _color.active = Is("grade");
+            _white.active = Is("grade");
+            _smh.active = Is("grade");
+            _vignette.active = Is("vignette") || mode == "grade";
+            _bloom.active = !low && Is("bloom");
+            // Occlusion ambiante : fonctionnalité de rendu de l'asset URP courant (réflexion).
+            var urp = UniversalRenderPipeline.asset;
+            var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (urp != null && field != null)
+                foreach (var data in (ScriptableRendererData[])field.GetValue(urp))
+                    if (data != null) foreach (var f in data.rendererFeatures) if (f != null) f.SetActive(Is("ssao"));
+        }
         private WhiteBalance _white;
         private Vignette _vignette;
         private ShadowsMidtonesHighlights _smh;
@@ -98,6 +122,7 @@ namespace TaxiKmer.Rendering
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             profile.name = "Étalonnage de Yaoundé";
             var tone = profile.Add<Tonemapping>(true);
+            _tone = tone;
             tone.mode.Override(TonemappingMode.Neutral);
             _color = profile.Add<ColorAdjustments>(true);
             _color.contrast.Override(14f);
@@ -193,17 +218,7 @@ namespace TaxiKmer.Rendering
             _color.postExposure.value = s.Exposure + grade.Exposure;
             _smh.shadows.value = new Vector4(grade.Shadows.R, grade.Shadows.G, grade.Shadows.B, 0f);
             _smh.highlights.value = new Vector4(grade.Highlights.R, grade.Highlights.G, grade.Highlights.B, 0f);
-            if (_volume.enabled == PostOff) _volume.enabled = !PostOff && _qualityName != "Bas";
-            if (_postWasOff != PostOff)
-            {
-                _postWasOff = PostOff;
-                // Occlusion ambiante : fonctionnalité de rendu de l'asset URP courant (réflexion, une fois par bascule).
-                var urp = UniversalRenderPipeline.asset;
-                var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                if (urp != null && field != null)
-                    foreach (var data in (ScriptableRendererData[])field.GetValue(urp))
-                        if (data != null) foreach (var f in data.rendererFeatures) if (f != null) f.SetActive(!PostOff);
-            }
+            ApplyPostMode();
             // Le ciel change avec l'heure : on rafraîchit les reflets de temps en temps (coût d'un petit cube de ciel).
             if (Time.unscaledTime >= _nextReflection)
             {
@@ -219,7 +234,7 @@ namespace TaxiKmer.Rendering
             _volume.enabled = !low;
             Shader.SetGlobalFloat("_TaxiWind", low ? 0f : 1f); // vent des feuillages (shader TaxiKmer/Foliage)
             if (_clouds != null) _clouds.gameObject.SetActive(!low);
-            _bloom.active = !low; // léger au niveau Moyen, un peu plus fort au niveau Haut
+            _bloom.active = !low && (PostFxSwitch.Mode == null || PostFxSwitch.Mode == "bloom"); // léger au niveau Moyen, un peu plus fort au niveau Haut
             _bloom.intensity.value = quality == "Haut" ? 0.55f : 0.4f;
             _bloom.threshold.value = quality == "Haut" ? 0.85f : 0.8f; // Moyen est en LDR : seuil sous 1 pour que ciel, tôle et carrosserie accrochent
             foreach (var cam in Camera.allCameras)
@@ -227,7 +242,11 @@ namespace TaxiKmer.Rendering
                 var data = cam.GetUniversalAdditionalCameraData();
                 if (data != null) data.renderPostProcessing = !low;
             }
+            _modeApplied = "?"; // le mode d'effets demandé est réappliqué après ce réglage de qualité
         }
+
+        /// <summary>État des effets, pour les journaux de capture.</summary>
+        public string DebugPost() => $"volume={_volume.enabled} poids={_volume.weight} tone={_tone.active} color={_color.active} exp={_color.postExposure.value:0.00} sat={_color.saturation.value:0} bloom={_bloom.active} vign={_vignette.active} mode={PostFxSwitch.Mode ?? "tout"} qualite={_qualityName} pp={(Camera.main != null ? Camera.main.GetUniversalAdditionalCameraData().renderPostProcessing : false)}";
 
         private static Color ToColor(Rgb c) => new Color(c.R, c.G, c.B);
     }

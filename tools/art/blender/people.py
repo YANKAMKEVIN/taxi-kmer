@@ -23,7 +23,7 @@ def mat(name, color, rough=0.8):
     b.inputs["Roughness"].default_value = rough
     m.diffuse_color = (*color, 1)
     return m
-MATS = [mat("Skin", (0.35, 0.22, 0.14), 0.6), mat("Top", (0.2, 0.4, 0.8)), mat("Bottom", (0.15, 0.15, 0.2)), mat("Dark", (0.05, 0.04, 0.04), 0.5), mat("Accent", (0.8, 0.2, 0.3))]
+MATS = [mat("Skin", (0.35, 0.22, 0.14), 0.6), mat("Top", (0.2, 0.4, 0.8)), mat("Bottom", (0.15, 0.15, 0.2)), mat("Dark", (0.05, 0.04, 0.04), 0.5), mat("Accent", (0.8, 0.2, 0.3)), mat("Eye", (0.95, 0.95, 0.9), 0.4)]
 MI = {m.name: i for i, m in enumerate(MATS)}
 
 def new_obj(name, bm, mat_name=None):
@@ -114,6 +114,11 @@ def build_hair(hz, hair):
         parts.append(sphere("nœud", (0, 0.125, hz + 0.05), (0.06, 0.05, 0.06), "Accent", 10))
         for sx in (-1, 1):
             parts.append(sphere("pan", (sx * 0.04, 0.145, hz + 0.01), (0.026, 0.018, 0.065), "Accent", 8))
+    # La tête est plus grosse que celle pour laquelle les coiffures sont dessinées : on les agrandit autour du centre du crâne.
+    k = Vector((1.17, 1.17, 1.12)); c0 = Vector((0, 0, hz))
+    for o in parts:
+        o.location = c0 + Vector(((o.location.x - c0.x) * k.x, (o.location.y - c0.y) * k.y, (o.location.z - c0.z) * k.z))
+        for v in o.data.vertices: v.co = Vector((v.co.x * k.x, v.co.y * k.y, v.co.z * k.z))
     return parts
 
 def build_body(c, outfit, hair):
@@ -130,16 +135,23 @@ def build_body(c, outfit, hair):
         if p.center.z < HIP + 0.12: p.material_index = MI["Bottom"]
     parts.append(smooth(torso, 1))
     # Cou : plus large à la base (trapèzes), plus fin sous la mâchoire.
-    parts.append(tube("cou", [(0, 0, HIP + 0.64), (0, -0.005, HIP + 0.71), (0, -0.012, HIP + 0.77)], [0.064, 0.05, 0.043], "Skin", 10))
+    # Cou court et épais ; tête ronde d'environ 1/7 de la hauteur ; visage simple (blanc des yeux, iris, sourcils, nez, bouche).
+    parts.append(tube("cou", [(0, 0, HIP + 0.64), (0, -0.005, HIP + 0.7), (0, -0.012, HIP + 0.76)], [0.082, 0.074, 0.068], "Skin", 10))
     hz = HIP + 0.9
-    parts.append(sphere("tête", (0, -0.005, hz), (0.112, 0.116, 0.12), "Skin", 24))
-    parts.append(sphere("menton", (0, -0.04, hz - 0.07), (0.068, 0.062, 0.05), "Skin", 12))
-    parts.append(sphere("nez", (0, -0.104, hz - 0.012), (0.024, 0.03, 0.036), "Skin", 8))
-    parts.append(sphere("lèvres", (0, -0.088, hz - 0.058), (0.03, 0.012, 0.009), "Dark", 8))
-    for s in (-1, 1):
-        parts.append(sphere("oreille", (s * 0.098, 0.0, hz - 0.01), (0.018, 0.032, 0.046), "Skin", 8))
-        parts.append(sphere("œil", (s * 0.038, -0.092, hz + 0.02), (0.019, 0.012, 0.014), "Dark", 8))
-        parts.append(sphere("sourcil", (s * 0.038, -0.092, hz + 0.045), (0.024, 0.008, 0.006), "Dark", 6))
+    HX, HY, HZ = 0.118, 0.122, 0.128
+    parts.append(sphere("tête", (0, -0.005, hz), (HX, HY, HZ), "Skin", 24))
+    parts.append(sphere("menton", (0, -0.045, hz - 0.085), (0.072, 0.065, 0.055), "Skin", 12))
+    parts.append(sphere("nez", (0, -0.12, hz - 0.015), (0.026, 0.034, 0.04), "Skin", 8))
+    parts.append(sphere("bouche", (0, -0.112, hz - 0.068), (0.042, 0.012, 0.011), "Dark", 8))
+    for s_ in (-1, 1):
+        parts.append(sphere("oreille", (s_ * 0.116, 0.0, hz - 0.01), (0.02, 0.034, 0.05), "Skin", 8))
+        parts.append(sphere("blanc", (s_ * 0.05, -0.108, hz + 0.022), (0.028, 0.016, 0.02), "Eye", 10))
+        parts.append(sphere("iris", (s_ * 0.05, -0.121, hz + 0.022), (0.014, 0.008, 0.014), "Dark", 8))
+        parts.append(sphere("sourcil", (s_ * 0.052, -0.112, hz + 0.058), (0.034, 0.01, 0.008), "Dark", 6))
+    # Fesses et hanches : deux volumes arrière, dans la matière du bas.
+    if outfit == 0:   # sous pagne et boubou ils feraient une bosse : seulement avec le pantalon
+        for s_ in (-1, 1):
+            parts.append(sphere("fesse", (s_ * 0.085 * wk, 0.055 * dk, HIP - 0.07), (0.098 * wk, 0.088 * dk, 0.105), "Bottom", 12))
     parts += build_hair(hz, hair)
     if outfit == 1:
         # Pagne / robe : de la taille jusqu'aux mollets, qui s'évase.
@@ -161,33 +173,53 @@ def build_body(c, outfit, hair):
         parts.append(smooth(new_obj("boubou", loft_rings(rings, cap=False), "Top"), 1))
     return parts
 
+ELBOW = lambda s_, wk: (s_ * 0.03 * wk, -0.02, -0.28)
+
 def build_arm(c, outfit, s):
-    """Un bras (s = -1 gauche, +1 droit), pivot à l'épaule (origine), qui pend : épaule arrondie, manche, coude, main."""
+    """Haut du bras (s = -1 gauche, +1 droit), pivot à l'épaule (origine) : deltoïde, manche, coude ; l'avant-bras est à part."""
     wk = (0.82, 1.0, 1.32)[c]
-    sh = (0, 0, 0)
-    el = (s * 0.03 * wk, -0.02, -0.28)
-    wr = (s * 0.02 * wk, -0.065, -0.535)
+    el = ELBOW(s, wk)
     wide = 1.4 if outfit == 2 else 1.0
-    arm = tube("bras", [sh, (el[0] * 0.5, -0.008, -0.12), el, ((el[0] + wr[0]) / 2, -0.045, -0.41), wr],
-               [0.064 * wk * wide, 0.058 * wk * wide, 0.048 * wk, 0.042 * wk, 0.034], "Skin", 10)
+    arm = tube("bras", [(0, 0, 0), (el[0] * 0.5, -0.008, -0.12), el], [0.064 * wk * wide, 0.058 * wk * wide, 0.05 * wk * wide], "Skin", 10)
     sleeve_to = -0.3 if outfit == 2 else -0.2
     for p_ in arm.data.polygons:
         if p_.center.z > sleeve_to: p_.material_index = MI["Top"]
     parts = [arm]
-    parts.append(sphere("épaule", (0, 0, -0.01), (0.078 * wk, 0.078, 0.082), "Top", 12))   # deltoïde : arrondit l'épaule
-    parts.append(sphere("coude", el, (0.05 * wk, 0.05, 0.05), "Top" if outfit == 2 else "Skin", 8))
+    parts.append(sphere("épaule", (0.01 * s, 0, -0.02), (0.066 * wk, 0.07, 0.085), "Top", 12))
+    parts.append(sphere("coude", el, (0.052 * wk, 0.052, 0.05), "Top" if outfit == 2 else "Skin", 8))
+    return parts
+
+def build_fore(c, outfit, s):
+    """Avant-bras et main, pivot au coude (origine)."""
+    wk = (0.82, 1.0, 1.32)[c]
+    wr = (-s * 0.01 * wk, -0.045, -0.255)
+    wide = 1.4 if outfit == 2 else 1.0
+    fore = tube("avant-bras", [(0, 0, 0), (wr[0] * 0.5, -0.025, -0.13), wr], [0.047 * wk * wide, 0.041 * wk, 0.033], "Top" if outfit == 2 else "Skin", 10)
+    if outfit == 2:
+        for p_ in fore.data.polygons:
+            if p_.center.z < -0.14: p_.material_index = MI["Skin"]
+    parts = [fore]
     palm = (wr[0], wr[1] - 0.004, wr[2] - 0.055)
     parts.append(sphere("paume", palm, (0.046, 0.03, 0.07), "Skin", 10))
     parts.append(sphere("pouce", (wr[0] - s * 0.003, wr[1] - 0.04, wr[2] - 0.035), (0.016, 0.02, 0.036), "Skin", 6))
     parts.append(sphere("doigts", (palm[0], palm[1] - 0.004, palm[2] - 0.055), (0.04, 0.026, 0.05), "Skin", 8))
     return parts
 
-def build_leg(c, outfit):
+def build_thigh(c, outfit):
+    """Cuisse, pivot à la hanche (origine) ; le genou est à 0,45 m plus bas."""
     t = (0.82, 1.0, 1.25)[c]
-    dress = outfit == 1
-    parts = [tube("jambe", [(0, 0, 0.0), (0, -0.012, -0.22), (0, 0.0, -0.45), (0, 0.012, -0.64), (0, 0.0, -0.82)],
-                  [0.118 * t, 0.104 * t, 0.072 * t, 0.078 * t, 0.046 * t], "Skin" if dress else "Bottom", 10)]
-    parts.append(sphere("chaussure", (0, -0.06, -0.845), (0.068 * t, 0.15, 0.058), "Dark", 12))
+    m = "Skin" if outfit == 1 else "Bottom"
+    parts = [tube("cuisse", [(0, 0, 0.0), (0, -0.012, -0.22), (0, 0.0, -0.45)], [0.122 * t, 0.106 * t, 0.076 * t], m, 10)]
+    parts.append(sphere("genou", (0, -0.005, -0.45), (0.08 * t, 0.08, 0.08), m, 10))
+    return parts
+
+def build_shin(c, outfit):
+    """Mollet et pied, pivot au genou (origine) : mollet galbé, chaussure sombre à semelle claire."""
+    t = (0.82, 1.0, 1.25)[c]
+    m = "Skin" if outfit == 1 else "Bottom"
+    parts = [tube("mollet", [(0, 0, 0.0), (0, 0.014, -0.17), (0, 0.005, -0.37)], [0.076 * t, 0.082 * t, 0.047 * t], m, 10)]
+    parts.append(sphere("chaussure", (0, -0.06, -0.40), (0.07 * t, 0.155, 0.056), "Dark", 12))
+    parts.append(sphere("semelle", (0, -0.06, -0.445), (0.074 * t, 0.162, 0.016), "Eye", 12))
     return parts
 
 def join_to(name, parts, origin=(0, 0, 0)):
@@ -214,14 +246,22 @@ only = os.environ.get("PEOPLE_ONLY")   # aperçu rapide : PEOPLE_ONLY=1 ne fabri
 for c in range(3):
     if only and c != 1: continue
     for o_ in range(OUTFITS):
-        objs.append(join_to(f"Leg_{c}_{o_}", build_leg(c, o_)))
+        objs.append(join_to(f"Thigh_{c}_{o_}", build_thigh(c, o_)))
+        objs.append(join_to(f"Shin_{c}_{o_}", build_shin(c, o_)))
         for side in (0, 1):
             objs.append(join_to(f"Arm_{c}_{o_}_{side}", build_arm(c, o_, -1 if side == 0 else 1)))
+            objs.append(join_to(f"Fore_{c}_{o_}_{side}", build_fore(c, o_, -1 if side == 0 else 1)))
         for h_ in range(HAIRS):
             objs.append(join_to(f"Body_{c}_{o_}_{h_}", build_body(c, o_, h_)))
 # Disposition de l'aperçu : décalage en x ; jambes à la hanche, bras à l'épaule.
 def home(o):
-    if o.name.startswith("Leg"): return (0, 0, HIP)
+    if o.name.startswith("Thigh"): return (0, 0, HIP)
+    if o.name.startswith("Shin"): return (0, 0, HIP - 0.45)
+    if o.name.startswith("Fore"):
+        c_ = int(o.name.split("_")[1]); side_ = int(o.name.split("_")[3])
+        wk_ = (0.82, 1.0, 1.32)[c_]; s_ = -1 if side_ == 0 else 1
+        e = ELBOW(s_, wk_)
+        return (s_ * 0.205 * wk_ + e[0], e[1], HIP + 0.58 + e[2])
     if o.name.startswith("Arm"):
         c_ = int(o.name.split("_")[1]); side_ = int(o.name.split("_")[2 + 1])
         return ((-1 if side_ == 0 else 1) * 0.205 * (0.82, 1.0, 1.32)[c_], 0, HIP + 0.58)
@@ -245,11 +285,11 @@ shown = []
 for k, (o_, h_) in enumerate(FIG):
     c_ = 1
     x0 = k * 0.9
-    parts_ = [byname[f"Body_{c_}_{o_}_{h_}"], byname[f"Leg_{c_}_{o_}"], byname[f"Arm_{c_}_{o_}_0"], byname[f"Arm_{c_}_{o_}_1"]]
+    parts_ = [byname[f"Body_{c_}_{o_}_{h_}"], byname[f"Thigh_{c_}_{o_}"], byname[f"Shin_{c_}_{o_}"]] + [byname[f"{n_}_{c_}_{o_}_{sd}"] for n_ in ("Arm", "Fore") for sd in (0, 1)]
     for q in parts_:
         cp = q.copy(); cp.data = q.data; bpy.context.scene.collection.objects.link(cp)
         hx, _, z_ = home(q)
-        if q.name.startswith("Leg"):
+        if q.name.startswith("Thigh") or q.name.startswith("Shin"):
             cp.location = (x0 - 0.09, 0, z_); shown.append(cp)
             cp2 = q.copy(); cp2.data = q.data; bpy.context.scene.collection.objects.link(cp2); cp2.location = (x0 + 0.09, 0, z_)
         else:

@@ -36,11 +36,18 @@ namespace TaxiKmer.PlayModeTests
             var taxi = Object.FindFirstObjectByType<TaxiCar>();
             var cam = Camera.main;
             // TAXI_SANS_POST=1 : même vue sans post-traitement ni occlusion ambiante (pour la planche avec/sans).
+            // TAXI_POST_MODE=tonemap|grade|bloom|vignette|ssao|none : un seul effet à la fois ; TAXI_DAYGRADE=1 : étalonnage de plein jour relevé.
+            var postMode = System.Environment.GetEnvironmentVariable("TAXI_POST_MODE");
+            if (!string.IsNullOrEmpty(postMode)) { TaxiKmer.Core.World.PostFxSwitch.Mode = postMode; yield return null; yield return null; }
+            if (System.Environment.GetEnvironmentVariable("TAXI_DAYGRADE") == "1") TaxiKmer.Core.World.ColorGrade.DayGrade = 1f;
+            yield return null; yield return null; yield return null;
             if (System.Environment.GetEnvironmentVariable("TAXI_SANS_POST") == "1")
             {
                 TaxiKmer.Core.World.PostFxSwitch.Off = true;
                 yield return null;
             }
+            foreach (var mb in Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+                if (mb.GetType().Name == "DayLightView") Debug.Log("[VUES] " + mb.GetType().GetMethod("DebugPost").Invoke(mb, null));
             Shoot(cam, Path.Combine(dir, tag + "_conduite.png"));
             var chase0 = cam.GetComponent<ChaseCamera>();
             if (chase0 != null) chase0.enabled = false;
@@ -79,11 +86,12 @@ namespace TaxiKmer.PlayModeTests
                 var lit = Shader.Find("Universal Render Pipeline/Lit");
                 Material Paint(Color c) { var m = new Material(lit); m.color = c; if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); return m; }
                 var basePos = taxi.transform.position + taxi.transform.forward * 7f + Vector3.up * 0.05f;
-                var looks = new[] { 7, 9 };
+                // Pantalon + afro, pagne + foulard, boubou + casquette : les trois tenues sur la route dégagée, une à la fois.
+                var looks = new[] { 7, 18, 29 };
                 for (var n = 0; n < looks.Length; n++)
                 {
                     var person = PeopleMeshes.Build(null, "Perso");
-                    person.Root.transform.position = basePos + taxi.transform.right * (n * 7f);
+                    person.Root.transform.position = basePos;
                     person.Root.transform.rotation = Quaternion.LookRotation(-taxi.transform.forward);
                     PeopleMeshes.Dress(person, 1, looks[n], new Color(0.2f, 0.45f, 0.85f), Paint);
                     var c0 = person.Root.transform.position + Vector3.up * 1.0f;
@@ -94,9 +102,10 @@ namespace TaxiKmer.PlayModeTests
                     Shoot(cam, Path.Combine(dir, tag + "_perso" + n + "_profil.png"));
                     for (var f = 0; f < 4; f++)
                     {
-                        PeopleMeshes.Walk(person, 0.4f, 1.4f); yield return null; yield return null;
+                        PeopleMeshes.Walk(person, 0.374f, 1.4f); yield return null; yield return null;
                         Shoot(cam, Path.Combine(dir, tag + "_perso" + n + "_marche" + f + ".png"));
                     }
+                    Object.Destroy(person.Root);
                 }
             }
             // TAXI_VIE=1 : la rue vit (dos du kiosque, grill et sa fumée en suite de 4 images espacées de 0,5 s, piéton de près).
