@@ -61,7 +61,7 @@ namespace TaxiKmer.Core.World
         public static void FootShadow(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz)
         {
             var m = set[CitySlot.Shadow];
-            const float reach = 1.5f, y = 0.026f;
+            const float reach = 1.4f, y = 0.16f; // au-dessus du trottoir (0,13 m)
             float x0 = ax - dx * 0.3f, z0 = az - dz * 0.3f, x1 = ax + dx * (len + 0.3f), z1 = az + dz * (len + 0.3f);
             Quad(m, new Vec3(x0 - nx * 0.2f, y, z0 - nz * 0.2f), new Vec3(x1 - nx * 0.2f, y, z1 - nz * 0.2f),
                 new Vec3(x1 + nx * reach, y, z1 + nz * reach), new Vec3(x0 + nx * reach, y, z0 + nz * reach), 0f, 1f, 0f, 1f, new Vec3(0, 1, 0));
@@ -71,10 +71,14 @@ namespace TaxiKmer.Core.World
         public static void Streak(MeshSet set, float ax, float az, float dx, float dz, float center, float sillY, float nx, float nz, float len)
         {
             var m = set[CitySlot.BlotchDark];
-            float x0 = ax + dx * (center - 0.3f), z0 = az + dz * (center - 0.3f), x1 = ax + dx * (center + 0.3f), z1 = az + dz * (center + 0.3f);
-            const float off = 0.16f;
-            Quad(m, new Vec3(x0 + nx * off, sillY - len, z0 + nz * off), new Vec3(x1 + nx * off, sillY - len, z1 + nz * off),
-                new Vec3(x1 + nx * off, sillY - 0.1f, z1 + nz * off), new Vec3(x0 + nx * off, sillY - 0.1f, z0 + nz * off), 0f, 1f, 0f, 1f, new Vec3(nx, 0, nz));
+            const float off = 0.2f;
+            // Deux traînées superposées (large et fine) : la teinte se cumule au centre.
+            foreach (var half in new[] { 0.45f, 0.22f })
+            {
+                float x0 = ax + dx * (center - half), z0 = az + dz * (center - half), x1 = ax + dx * (center + half), z1 = az + dz * (center + half);
+                Quad(m, new Vec3(x0 + nx * off, sillY - len, z0 + nz * off), new Vec3(x1 + nx * off, sillY - len, z1 + nz * off),
+                    new Vec3(x1 + nx * off, sillY + 0.05f, z1 + nz * off), new Vec3(x0 + nx * off, sillY + 0.05f, z0 + nz * off), 0f, 1f, 0f, 1f, new Vec3(nx, 0, nz));
+            }
         }
 
         /// <summary>Linge qui sèche sur un balcon : cinq pièces de couleurs accrochées au garde-corps.</summary>
@@ -183,10 +187,18 @@ namespace TaxiKmer.Core.World
             const float depth = 1.25f;
             var from = center - width / 2f;
             Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, from, width, y - 0.16f, y, nx, nz, depth, 0f, true);
-            var rail = set[CitySlot.Lamp];
-            Slab(rail, ax, az, dx, dz, from, width, y, y + 0.95f, nx, nz, depth, depth - 0.06f, true);
-            Slab(rail, ax, az, dx, dz, from, 0.06f, y, y + 0.95f, nx, nz, depth - 0.06f, 0f, true);
-            Slab(rail, ax, az, dx, dz, from + width - 0.06f, 0.06f, y, y + 0.95f, nx, nz, depth - 0.06f, 0f, true);
+            // Garde-corps ajouré : main courante et lisse basse en béton clair, barreaux fins en métal sombre.
+            var bar = set[CitySlot.Lamp];
+            var cap = set[CitySlot.RoofConcrete];
+            Slab(cap, ax, az, dx, dz, from, width, y + 0.9f, y + 0.97f, nx, nz, depth, depth - 0.1f, true);
+            Slab(cap, ax, az, dx, dz, from, width, y, y + 0.12f, nx, nz, depth, depth - 0.08f, true);
+            for (var b = 0.05f; b < width - 0.05f; b += 0.2f)
+                Slab(bar, ax, az, dx, dz, from + b, 0.035f, y + 0.12f, y + 0.9f, nx, nz, depth - 0.02f, depth - 0.05f, true);
+            Slab(cap, ax, az, dx, dz, from, 0.08f, y, y + 0.97f, nx, nz, depth, depth - 0.1f, true);
+            Slab(cap, ax, az, dx, dz, from + width - 0.08f, 0.08f, y, y + 0.97f, nx, nz, depth, depth - 0.1f, true);
+            // Côtés pleins bas, pour fermer la dalle sur les flancs.
+            Slab(cap, ax, az, dx, dz, from, 0.05f, y, y + 0.97f, nx, nz, depth - 0.1f, 0f, true);
+            Slab(cap, ax, az, dx, dz, from + width - 0.05f, 0.05f, y, y + 0.97f, nx, nz, depth - 0.1f, 0f, true);
         }
 
         /// <summary>Auvent incliné au-dessus d'une devanture, de couleur variable (emplacements Umbrella0-2).</summary>

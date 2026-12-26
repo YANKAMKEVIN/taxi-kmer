@@ -101,21 +101,6 @@ namespace TaxiKmer.Core.World
                     Patch(decals(x, z)[CitySlot.Puddle], x, z, 1.9f + R() * 1.2f, 1.1f + R() * 0.6f, (float)Math.Atan2(dz, dx) + 1.57f, 0.1f);
                 }
             }
-            // Grandes taches de terre claire et sombre, plus nombreuses et plus larges : casse l'aplat de latérite à grande échelle
-            // (graine propre, pour ne pas décaler les tirages des autres habillages).
-            var big = new Random(seed + 77);
-            float B() => (float)big.NextDouble();
-            foreach (var side in new[] { -1f, 1f })
-                for (var d = 3f; d < length - 3f; d += (3.5f + B() * 3f) / o.Density)
-                {
-                    WorldGeometry.SampleAlong(route, cum, d, out var cx, out var cz, out var dx, out var dz);
-                    var e = edges.At(d, side) + o.SidewalkWidth + 0.6f + B() * 30f;
-                    float x = cx + dz * side * e, z = cz - dx * side * e;
-                    if (nearOtherRoad(x, z)) continue;
-                    var size = 14f + B() * 30f;
-                    var slot = B() < 0.5f ? CitySlot.BlotchDark : CitySlot.BlotchLight;
-                    Patch(decals(x, z)[slot], x, z, size, size * (0.5f + B() * 0.5f), B() * 6.2831853f, 0.009f + (k++ % 9) * 0.0015f);
-                }
             // Traces de pneus : deux ornières sur 16 m, sur une voie, par tronçons de 4 m (la chaussée peut tourner).
             for (var d = 15f + R() * 20f; d < length - 20f; d += (50f + R() * 40f) / o.Density)
             {

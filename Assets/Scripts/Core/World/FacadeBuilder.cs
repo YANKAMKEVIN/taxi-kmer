@@ -194,10 +194,10 @@ namespace TaxiKmer.Core.World
                 else if (pick == 1) FacadeDetails.AirCon(set, ax, az, dx, dz, center, y + 0.3f, nx, nz);
                 else if (pick == 2 && k == count - 1) FacadeDetails.Dish(set, ax, az, dx, dz, center + 0.8f, y + 1.7f, nx, nz);
                 // Un balcon par étage sur un mur large, une travée sur deux selon le style du bâtiment.
-                if (y > 0.1f && count >= 2 && k == count / 2 && (s.Sign + (int)(y / c.levelHeight)) % 3 != 1)
+                if (y > 0.1f && count >= 2 && (k == count / 2 || (count >= 4 && k == 0 && ((int)(y / c.levelHeight) + s.Sign) % 2 == 0)))
                 {
                     FacadeDetails.Balcony(set, ax, az, dx, dz, center, 2.4f, y + 0.02f, nx, nz);
-                    if ((s.Sign + k) % 2 == 0) FacadeDetails.Laundry(set, ax, az, dx, dz, center, y + 0.02f, nx, nz, s.Sign + (int)y);
+                    if ((s.Sign + k + (int)(y / c.levelHeight)) % 3 != 0) FacadeDetails.Laundry(set, ax, az, dx, dz, center, y + 0.02f, nx, nz, s.Sign + (int)y);
                 }
             }
         }

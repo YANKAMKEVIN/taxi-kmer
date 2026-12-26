@@ -42,8 +42,8 @@ namespace TaxiKmer.Core.World
             var (ox, oz) = At(f, 0f, 0.2f);
             switch (f.Kind)
             {
-                case FurnitureKind.TarpStall: Patch(decals[CitySlot.Shadow], ox, oz, 3.6f, 3.0f, f, y + 0.002f); break;
-                case FurnitureKind.Kiosk: Patch(decals[CitySlot.Shadow], ox, oz, 4.4f, 4.4f, f, y + 0.002f); break;
+                case FurnitureKind.TarpStall: Patch(decals[CitySlot.Shadow], ox, oz, 3.6f, 3.0f, f, y + 0.002f); Patch(decals[CitySlot.Shadow], ox, oz, 2.4f, 2.0f, f, y + 0.0025f); break;
+                case FurnitureKind.Kiosk: Patch(decals[CitySlot.Shadow], ox, oz, 4.4f, 4.4f, f, y + 0.002f); Patch(decals[CitySlot.Shadow], ox, oz, 3.2f, 3.2f, f, y + 0.0025f); break;
                 case FurnitureKind.Shelter: Patch(decals[CitySlot.Shadow], ox, oz, 4.2f, 3.2f, f, y + 0.002f); break;
                 case FurnitureKind.Parasol: Patch(decals[CitySlot.Shadow], f.X, f.Z, 3.2f, 3.2f, f, y + 0.002f); break;
                 case FurnitureKind.Billboard: case FurnitureKind.RoadSign: Patch(decals[CitySlot.Shadow], f.X, f.Z, 1.6f, 1.6f, f, y + 0.002f); break;
