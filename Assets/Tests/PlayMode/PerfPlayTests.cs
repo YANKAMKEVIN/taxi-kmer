@@ -31,6 +31,7 @@ namespace TaxiKmer.PlayModeTests
             StreetView.TitleDone = false;
             SaveService.DirectoryForTests = null;
             SetRain(false);
+            TaxiKmer.Core.World.PostFxSwitch.Mode = null;
             SetStatic("ForcedDry", false);
         }
 
@@ -54,7 +55,7 @@ namespace TaxiKmer.PlayModeTests
             var rain = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1";
             var sb = new StringBuilder();
             sb.AppendLine($"# {tag} ; pluie={rain} ; Mac, pas téléphone");
-            foreach (var level in new[] { "Bas", "Moyen", "Haut" })
+            foreach (var level in (System.Environment.GetEnvironmentVariable("TAXI_NIVEAUX") ?? "Bas,Moyen,Haut").Split(','))
             {
                 var cfg = QualityView.LoadConfig();
                 var gameLevel = System.Array.FindIndex(cfg.levels, l => l.name == level);
@@ -63,6 +64,7 @@ namespace TaxiKmer.PlayModeTests
                 SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-perf-" + System.Guid.NewGuid());
                 StreetView.TitleDone = true;
                 SetRain(rain);
+                TaxiKmer.Core.World.PostFxSwitch.Mode = System.Environment.GetEnvironmentVariable("TAXI_POST_MODE");
                 SetStatic("ForcedDry", !rain);
                 SceneManager.LoadScene("Monde");
                 yield return null;

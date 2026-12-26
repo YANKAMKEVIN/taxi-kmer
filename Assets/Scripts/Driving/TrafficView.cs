@@ -433,6 +433,7 @@ namespace TaxiKmer.Driving
                 person.Root.transform.SetPositionAndRotation(new Vector3(s.X, 0f, s.Z),
                     face.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(face, Vector3.up) : Quaternion.identity);
                 GroundShadow.Add(person.Root.transform, 0.5f, 0.5f);
+                PeopleMeshes.SetFar(person, true, _materialFor ??= MaterialFor); // immobile : un seul maillage fusionné dès le départ
                 _crowd.Add(person);
             }
         }
@@ -440,18 +441,18 @@ namespace TaxiKmer.Driving
         private readonly List<PersonParts> _crowd = new List<PersonParts>();
         private int _lodTick;
 
-        /// <summary>Foule immobile : les bras des silhouettes lointaines ne sont plus dessinés (revérifié toutes les 20 images).</summary>
+        /// <summary>Foule immobile : le disque d'ombre des silhouettes lointaines n'est plus dessiné (revérifié toutes les 20 images).</summary>
         private void SyncCrowdLod()
         {
             if (_crowd.Count == 0 || ++_lodTick % 20 != 0) return;
             var cam = Camera.main;
             if (cam == null) return;
             var camPos = cam.transform.position;
-            var farSqr = PeopleMeshes.FarMeters * PeopleMeshes.FarMeters;
+            var shadowSqr = PeopleMeshes.ShadowMeters * PeopleMeshes.ShadowMeters;
             foreach (var person in _crowd)
             {
                 var d = person.Root.transform.position - camPos; d.y = 0f;
-                PeopleMeshes.SetFar(person, d.sqrMagnitude > farSqr);
+                PeopleMeshes.SetShadowFar(person, d.sqrMagnitude > shadowSqr);
             }
         }
 
@@ -463,6 +464,7 @@ namespace TaxiKmer.Driving
             var cam = Camera.main;
             var camPos = cam != null ? cam.transform.position : Vector3.zero;
             var farSqr = PeopleMeshes.FarMeters * PeopleMeshes.FarMeters;
+            var shadowSqr = PeopleMeshes.ShadowMeters * PeopleMeshes.ShadowMeters;
             foreach (var p in City.Pedestrians.People)
             {
                 _seen.Add(p.Id);
@@ -477,7 +479,9 @@ namespace TaxiKmer.Driving
                 }
                 var face = new Vector3(p.FaceX, 0f, p.FaceZ);
                 var at = new Vector3(p.X, 0f, p.Z);
-                PeopleMeshes.SetFar(body.Person, cam != null && (at - camPos).sqrMagnitude > farSqr);
+                var dsq = (at - camPos).sqrMagnitude;
+                PeopleMeshes.SetFar(body.Person, cam != null && dsq > farSqr, _materialFor ??= MaterialFor);
+                PeopleMeshes.SetShadowFar(body.Person, cam != null && dsq > shadowSqr);
                 PeopleMeshes.Walk(body.Person, (at - body.Root.transform.position).magnitude, p.Speed);
                 body.Root.transform.SetPositionAndRotation(at,
                     face.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(face, Vector3.up) : body.Root.transform.rotation);
