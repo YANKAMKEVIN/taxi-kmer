@@ -57,6 +57,38 @@ namespace TaxiKmer.Core.World
             Quad(m, new Vec3(x0, 0f, z0), new Vec3(x1, 0f, z1), new Vec3(x1, 1.4f, z1), new Vec3(x0, 1.4f, z0), 0f, 1f, 1f, 0f, new Vec3(nx, 0, nz));
         }
 
+        /// <summary>Ombre de contact au pied d'un mur : bande sombre sur le sol, qui ancre le bâtiment (occlusion au contact).</summary>
+        public static void FootShadow(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz)
+        {
+            var m = set[CitySlot.Shadow];
+            const float reach = 1.5f, y = 0.026f;
+            float x0 = ax - dx * 0.3f, z0 = az - dz * 0.3f, x1 = ax + dx * (len + 0.3f), z1 = az + dz * (len + 0.3f);
+            Quad(m, new Vec3(x0 - nx * 0.2f, y, z0 - nz * 0.2f), new Vec3(x1 - nx * 0.2f, y, z1 - nz * 0.2f),
+                new Vec3(x1 + nx * reach, y, z1 + nz * reach), new Vec3(x0 + nx * reach, y, z0 + nz * reach), 0f, 1f, 0f, 1f, new Vec3(0, 1, 0));
+        }
+
+        /// <summary>Coulure sale sous une fenêtre : traînée sombre qui descend du rebord (décalque tache).</summary>
+        public static void Streak(MeshSet set, float ax, float az, float dx, float dz, float center, float sillY, float nx, float nz, float len)
+        {
+            var m = set[CitySlot.BlotchDark];
+            float x0 = ax + dx * (center - 0.3f), z0 = az + dz * (center - 0.3f), x1 = ax + dx * (center + 0.3f), z1 = az + dz * (center + 0.3f);
+            const float off = 0.16f;
+            Quad(m, new Vec3(x0 + nx * off, sillY - len, z0 + nz * off), new Vec3(x1 + nx * off, sillY - len, z1 + nz * off),
+                new Vec3(x1 + nx * off, sillY - 0.1f, z1 + nz * off), new Vec3(x0 + nx * off, sillY - 0.1f, z0 + nz * off), 0f, 1f, 0f, 1f, new Vec3(nx, 0, nz));
+        }
+
+        /// <summary>Linge qui sèche sur un balcon : cinq pièces de couleurs accrochées au garde-corps.</summary>
+        public static void Laundry(MeshSet set, float ax, float az, float dx, float dz, float center, float y, float nx, float nz, int seed)
+        {
+            const float depth = 1.25f;
+            for (var k = 0; k < 5; k++)
+            {
+                var m = set.Get(PropBuilder.Umbrella0 + Math.Abs(seed + k) % 3);
+                var h = 0.5f + (Math.Abs(seed + k * 3) % 4) * 0.12f;
+                Slab(m, ax, az, dx, dz, center - 0.8f + k * 0.34f, 0.28f, y + 0.95f - h, y + 0.95f, nx, nz, depth + 0.04f, depth + 0.02f, true);
+            }
+        }
+
         /// <summary>Chaînage d'angle : deux pilastres de béton aux bouts du mur, qui cassent l'arête vive du bâtiment.</summary>
         public static void Quoins(MeshSet set, float ax, float az, float dx, float dz, float len, float top, float nx, float nz)
         {
@@ -67,11 +99,11 @@ namespace TaxiKmer.Core.World
 
         /// <summary>Soubassement : bande de béton qui déborde en pied de mur.</summary>
         public static void Plinth(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz) =>
-            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, 0f, 0.5f, nx, nz, 0.07f);
+            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, 0f, 0.8f, nx, nz, 0.1f);
 
         /// <summary>Cordon d'étage : fine saillie à la hauteur du plancher du niveau <paramref name="y"/>.</summary>
         public static void Cordon(MeshSet set, float ax, float az, float dx, float dz, float len, float y, float nx, float nz) =>
-            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, y - 0.1f, y + 0.12f, nx, nz, 0.09f);
+            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, y - 0.2f, y + 0.12f, nx, nz, 0.3f, 0f, true); // dalle d'étage débordante
 
         /// <summary>Appui et linteau d'une fenêtre dont le bord gauche est à <paramref name="from"/> et la largeur <paramref name="width"/>.</summary>
         public static void WindowFrame(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float sillY, float topY,

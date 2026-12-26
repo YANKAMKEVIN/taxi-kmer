@@ -43,19 +43,19 @@ namespace TaxiKmer.Core.World
                 }
             }
             // Pièces de réfection et nids-de-poule : un tirage par tranche de 28 m, sur toute la largeur de la chaussée.
-            for (var d = 12f; d < length - 12f; d += 28f)
+            for (var d = 8f; d < length - 8f; d += 11f)
             {
                 var h = Hash(seed, (int)d, 7);
-                if (h % 100 < 35) continue;
+                if (h % 100 < 18) continue;
                 Frame(route, cum, edges, d, 1f, out var right);
                 Frame(route, cum, edges, d, -1f, out var left);
                 if (nearOtherRoad(right.X, right.Z) || nearOtherRoad(left.X, left.Z)) continue;
-                var t = 0.15f + 0.7f * (Hash(seed, (int)d, 11) % 100) / 100f;
+                var t = 0.28f + 0.44f * (Hash(seed, (int)d, 11) % 100) / 100f;
                 float px = left.X + (right.X - left.X) * t, pz = left.Z + (right.Z - left.Z) * t;
                 var set = setAt(px, pz);
                 var rot = (Hash(seed, (int)d, 13) % 628) / 100f;
-                if (h % 3 == 0) Patch(set[CitySlot.Patch], px, pz, 1.2f + (h % 7) * 0.12f, 2.2f + (h % 5) * 0.3f, rot, PatchY);
-                else Pothole(set[CitySlot.Pothole], px, pz, 0.35f + (h % 6) * 0.08f, rot, HoleY);
+                if (h % 2 == 0) Patch(set[CitySlot.Patch], px, pz, 1.2f + (h % 7) * 0.12f, 2.2f + (h % 5) * 0.3f, rot, PatchY);
+                else Pothole(set[CitySlot.Pothole], px, pz, 0.5f + (h % 6) * 0.1f, rot, HoleY);
             }
         }
 

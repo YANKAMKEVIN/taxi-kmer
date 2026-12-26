@@ -60,6 +60,7 @@ namespace TaxiKmer.Core.World
                     continue;
                 }
                 FacadeDetails.Plinth(set, ax, az, ex / len, ez / len, len, nx, nz);
+                FacadeDetails.FootShadow(set, ax, az, ex / len, ez / len, len, nx, nz);
                 FacadeDetails.Grime(set, ax, az, ex / len, ez / len, len, nx, nz, 0.1f);
                 FacadeDetails.Quoins(set, ax, az, ex / len, ez / len, len, wallTop, nx, nz);
                 for (var level = 1; level < s.Levels; level++)
@@ -185,6 +186,7 @@ namespace TaxiKmer.Core.World
                 AtlasQuad(m, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, s.Window, 4, 4);
                 FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
                 FacadeDetails.Reveal(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                if ((s.Sign + k + (int)(y * 2f)) % 3 != 0) FacadeDetails.Streak(set, ax, az, dx, dz, center, y + 0.95f, nx, nz, 1.2f + ((k + s.Sign) % 3) * 0.4f);
                 // Variété déterministe par fenêtre : grille au rez-de-chaussée, sinon volet, climatiseur ou parabole.
                 var pick = Math.Abs(s.Sign * 31 + k * 17 + (int)(y * 3f)) % 7;
                 if (y < 0.1f) FacadeDetails.Grille(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
@@ -192,8 +194,11 @@ namespace TaxiKmer.Core.World
                 else if (pick == 1) FacadeDetails.AirCon(set, ax, az, dx, dz, center, y + 0.3f, nx, nz);
                 else if (pick == 2 && k == count - 1) FacadeDetails.Dish(set, ax, az, dx, dz, center + 0.8f, y + 1.7f, nx, nz);
                 // Un balcon par étage sur un mur large, une travée sur deux selon le style du bâtiment.
-                if (y > 0.1f && count >= 3 && k == count / 2 && (s.Sign + (int)(y / c.levelHeight)) % 2 == 0)
-                    FacadeDetails.Balcony(set, ax, az, dx, dz, center, 1.9f, y + 0.02f, nx, nz);
+                if (y > 0.1f && count >= 2 && k == count / 2 && (s.Sign + (int)(y / c.levelHeight)) % 3 != 1)
+                {
+                    FacadeDetails.Balcony(set, ax, az, dx, dz, center, 2.4f, y + 0.02f, nx, nz);
+                    if ((s.Sign + k) % 2 == 0) FacadeDetails.Laundry(set, ax, az, dx, dz, center, y + 0.02f, nx, nz, s.Sign + (int)y);
+                }
             }
         }
 

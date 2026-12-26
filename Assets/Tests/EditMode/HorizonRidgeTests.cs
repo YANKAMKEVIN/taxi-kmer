@@ -25,6 +25,12 @@ namespace TaxiKmer.Core.Tests
             HorizonRidge.Build(m, 300f, -10f, 20f, 60f, 64, 1);
             Assert.AreEqual(64 * 2, m.Vertices.Count);
             Assert.AreEqual(64 * 2, m.TriangleCount);
+            var before = m.TriangleCount;
+            HorizonRidge.AddPeak(m, 300f, 1f, 0.1f, 120f, -10f);
+            Assert.Greater(m.TriangleCount, before, "Le mont ajoute des faces");
+            foreach (var v in m.Vertices) Assert.IsTrue(float.IsFinite(v.Y));
+            m = new MeshData();
+            HorizonRidge.Build(m, 300f, -10f, 20f, 60f, 64, 1);
             foreach (var v in m.Vertices)
             {
                 Assert.IsTrue(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z));
