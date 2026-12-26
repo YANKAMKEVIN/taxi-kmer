@@ -91,6 +91,7 @@ namespace TaxiKmer.Rendering
         private bool _postWasOff;
         private WhiteBalance _white;
         private Vignette _vignette;
+        private ShadowsMidtonesHighlights _smh;
 
         private void BuildVolume()
         {
@@ -110,6 +111,10 @@ namespace TaxiKmer.Rendering
             _vignette = vignette;
             vignette.intensity.Override(0.18f);
             vignette.smoothness.Override(0.5f);
+            _smh = profile.Add<ShadowsMidtonesHighlights>(true);
+            _smh.shadows.Override(new Vector4(1f, 1f, 1f, 0f));
+            _smh.highlights.Override(new Vector4(1f, 1f, 1f, 0f));
+            _smh.midtones.Override(new Vector4(1f, 1f, 1f, 0f));
             _bloom = profile.Add<Bloom>(true);
             _bloom.threshold.Override(1.1f);
             _bloom.intensity.Override(0.25f);
@@ -177,7 +182,7 @@ namespace TaxiKmer.Rendering
                 }
                 if (_sky.HasProperty("_AtmosphereThickness")) _sky.SetFloat("_AtmosphereThickness", Mathf.Lerp(1.6f, 1.05f, s.SkyBrightness));
             }
-            _color.postExposure.value = s.Exposure;
+            // (l'exposition de l'étalonnage s'ajoute plus bas)
             // Étalonnage par heure : plus chaud et contrasté au soleil bas, doré au crépuscule, froid la nuit (Core/World/ColorGrade).
             var grade = ColorGrade.At(s);
             _white.temperature.value = grade.Temperature;
@@ -185,6 +190,9 @@ namespace TaxiKmer.Rendering
             _color.saturation.value = grade.Saturation;
             _color.colorFilter.value = new Color(grade.Filter.R, grade.Filter.G, grade.Filter.B);
             _vignette.intensity.value = grade.Vignette;
+            _color.postExposure.value = s.Exposure + grade.Exposure;
+            _smh.shadows.value = new Vector4(grade.Shadows.R, grade.Shadows.G, grade.Shadows.B, 0f);
+            _smh.highlights.value = new Vector4(grade.Highlights.R, grade.Highlights.G, grade.Highlights.B, 0f);
             if (_volume.enabled == PostOff) _volume.enabled = !PostOff && _qualityName != "Bas";
             if (_postWasOff != PostOff)
             {
@@ -212,8 +220,8 @@ namespace TaxiKmer.Rendering
             Shader.SetGlobalFloat("_TaxiWind", low ? 0f : 1f); // vent des feuillages (shader TaxiKmer/Foliage)
             if (_clouds != null) _clouds.gameObject.SetActive(!low);
             _bloom.active = !low; // léger au niveau Moyen, un peu plus fort au niveau Haut
-            _bloom.intensity.value = quality == "Haut" ? 0.28f : 0.16f;
-            _bloom.threshold.value = quality == "Haut" ? 1.1f : 1.25f;
+            _bloom.intensity.value = quality == "Haut" ? 0.55f : 0.4f;
+            _bloom.threshold.value = quality == "Haut" ? 0.85f : 0.8f; // Moyen est en LDR : seuil sous 1 pour que ciel, tôle et carrosserie accrochent
             foreach (var cam in Camera.allCameras)
             {
                 var data = cam.GetUniversalAdditionalCameraData();

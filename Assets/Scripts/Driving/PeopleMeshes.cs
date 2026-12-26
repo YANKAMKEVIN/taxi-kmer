@@ -78,11 +78,11 @@ namespace TaxiKmer.Driving
         private static string ModelName(string kind, int corpulence, bool dress) => $"{kind}_{corpulence}_{(dress ? 1 : 0)}";
 
         /// <summary>Matériaux d'un maillage modélisé, dans l'ordre de ses sous-maillages (repérés par leur nom).</summary>
-        private static Material[] ModelMats(string meshName, Material skin, Material top, Material bottom, Material dark)
+        private static Material[] ModelMats(string meshName, Material skin, Material top, Material bottom, Material dark, Material accent = null)
         {
             var names = ModelMaterials[meshName];
             var r = new Material[names.Length];
-            for (var i = 0; i < r.Length; i++) r[i] = names[i] == "Skin" ? skin : names[i] == "Top" ? top : names[i] == "Bottom" ? bottom : dark;
+            for (var i = 0; i < r.Length; i++) r[i] = names[i] == "Skin" ? skin : names[i] == "Top" ? top : names[i] == "Bottom" ? bottom : names[i] == "Accent" ? (accent ?? bottom) : dark;
             return r;
         }
 
@@ -147,7 +147,7 @@ namespace TaxiKmer.Driving
             var dress = outfit == 1;
             var skin = material(Skins[(look / 3) % Skins.Length]);
             var bottom = material(dress ? Wax[(look / 2) % Wax.Length] : Bottoms[(look / 5) % Bottoms.Length]);
-            var mats = new[] { skin, material(top), bottom, material(Hair) };
+            var mats = new[] { skin, material(top), bottom, material(Hair), material(Wax[(look / 3 + 1) % Wax.Length]) };
             var legX = corpulence == 2 ? 0.13f : corpulence == 0 ? 0.08f : 0.1f;
             p.LegL.localPosition = new Vector3(-legX, PersonBuilder.HipHeight, 0f);
             p.LegR.localPosition = new Vector3(legX, PersonBuilder.HipHeight, 0f);
@@ -155,13 +155,13 @@ namespace TaxiKmer.Driving
             {
                 p.BodyFilter.sharedMesh = ModelMeshes[BodyName(corpulence, outfit, hair)];
                 p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = ModelMeshes[LegName(corpulence, outfit)];
-                p.Body.sharedMaterials = ModelMats(BodyName(corpulence, outfit, hair), mats[0], mats[1], mats[2], mats[3]);
-                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(LegName(corpulence, outfit), mats[0], mats[1], mats[2], mats[3]);
+                p.Body.sharedMaterials = ModelMats(BodyName(corpulence, outfit, hair), mats[0], mats[1], mats[2], mats[3], mats[4]);
+                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(LegName(corpulence, outfit), mats[0], mats[1], mats[2], mats[3], mats[4]);
                 var shoulderX = 0.205f * (corpulence == 0 ? 0.82f : corpulence == 2 ? 1.32f : 1f);
                 p.ArmFilterL.sharedMesh = ModelMeshes[ArmName(corpulence, outfit, 0)];
                 p.ArmFilterR.sharedMesh = ModelMeshes[ArmName(corpulence, outfit, 1)];
-                p.ArmRendererL.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 0), mats[0], mats[1], mats[2], mats[3]);
-                p.ArmRendererR.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 1), mats[0], mats[1], mats[2], mats[3]);
+                p.ArmRendererL.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 0), mats[0], mats[1], mats[2], mats[3], mats[4]);
+                p.ArmRendererR.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 1), mats[0], mats[1], mats[2], mats[3], mats[4]);
                 p.ArmL.localPosition = new Vector3(-shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
                 p.ArmR.localPosition = new Vector3(shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
                 p.ArmL.gameObject.SetActive(true); p.ArmR.gameObject.SetActive(true);
@@ -173,8 +173,8 @@ namespace TaxiKmer.Driving
             p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = Leg(corpulence, dress);
             if (ModelMaterials.ContainsKey(ModelName("Body", corpulence, dress)))
             {
-                p.Body.sharedMaterials = ModelMats(ModelName("Body", corpulence, dress), mats[0], mats[1], mats[2], mats[3]);
-                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(ModelName("Leg", corpulence, dress), mats[0], mats[1], mats[2], mats[3]);
+                p.Body.sharedMaterials = ModelMats(ModelName("Body", corpulence, dress), mats[0], mats[1], mats[2], mats[3], mats[4]);
+                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(ModelName("Leg", corpulence, dress), mats[0], mats[1], mats[2], mats[3], mats[4]);
             }
             else
             {

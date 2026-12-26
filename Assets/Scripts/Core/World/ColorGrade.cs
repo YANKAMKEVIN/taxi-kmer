@@ -12,6 +12,10 @@ namespace TaxiKmer.Core.World
         /// <summary>Filtre de couleur multiplicatif (1,1,1 = neutre).</summary>
         public Rgb Filter;
         public float Vignette;
+        /// <summary>Exposition ajoutée (EV) : relevée en plein jour pour une lumière franche.</summary>
+        public float Exposure;
+        /// <summary>Teinte des ombres (bleu-violet) et des hautes lumières (jaune chaud), 1 = neutre.</summary>
+        public Rgb Shadows, Highlights;
     }
 
     /// <summary>
@@ -28,17 +32,23 @@ namespace TaxiKmer.Core.World
             var night = Smooth(Clamp01((2f - light.Elevation) / 10f));
             var g = new GradeState
             {
-                Temperature = 4f + 22f * low * (1f - night) - 18f * night,
-                Contrast = 12f + 10f * low * (1f - night) - 4f * night,
-                Saturation = 14f + 6f * low * (1f - night) - 28f * night,
-                Vignette = 0.18f + 0.1f * low + 0.08f * night,
+                Temperature = 10f + 16f * low * (1f - night) - 24f * night,
+                Contrast = 16f + 6f * low * (1f - night) - 8f * night,
+                Saturation = 22f + 4f * low * (1f - night) - 34f * night,
+                Vignette = 0.07f + 0.08f * low + 0.08f * night,
+                // Plein jour : image nettement plus claire ; la nuit, pas de relèvement.
+                Exposure = 0.45f * (1f - night) - 0.05f * low * (1f - night),
             };
-            // Filtre : orange doux au soleil bas, bleu nuit sous l'horizon.
+            // Ombres bleu-violet, lumières jaune chaud : d'autant plus marquées que le jour est franc.
+            var day = 1f - night;
+            g.Shadows = new Rgb(1f - 0.05f * day, 1f - 0.07f * day, 1f + 0.14f * day);
+            g.Highlights = new Rgb(1f + 0.08f * day, 1f + 0.04f * day, 1f - 0.12f * day);
+            // Filtre : doré au soleil bas (sans assombrir : le rouge reste plein), bleu nuit sous l'horizon.
             var warm = low * (1f - night);
             g.Filter = new Rgb(
                 1f - 0.1f * night,
-                (1f - 0.06f * warm) * (1f - 0.05f * night),
-                (1f - 0.16f * warm) * (1f + 0.04f * night));
+                (1f - 0.03f * warm) * (1f - 0.05f * night),
+                (1f - 0.1f * warm) * (1f + 0.04f * night));
             return g;
         }
 

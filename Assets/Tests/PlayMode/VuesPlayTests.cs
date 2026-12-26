@@ -73,6 +73,32 @@ namespace TaxiKmer.PlayModeTests
                     Shoot(cam, Path.Combine(dir, tag + "_" + name + ".png"));
                 }
             }
+            // TAXI_PERSO=1 : mêmes personnes de face, de profil et en marche sur 4 images (planche avant/après des personnages).
+            if (System.Environment.GetEnvironmentVariable("TAXI_PERSO") == "1")
+            {
+                var lit = Shader.Find("Universal Render Pipeline/Lit");
+                Material Paint(Color c) { var m = new Material(lit); m.color = c; if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); return m; }
+                var basePos = taxi.transform.position + taxi.transform.forward * 7f + Vector3.up * 0.05f;
+                var looks = new[] { 7, 9 };
+                for (var n = 0; n < looks.Length; n++)
+                {
+                    var person = PeopleMeshes.Build(null, "Perso");
+                    person.Root.transform.position = basePos + taxi.transform.right * (n * 2.2f);
+                    person.Root.transform.rotation = Quaternion.LookRotation(-taxi.transform.forward);
+                    PeopleMeshes.Dress(person, 1, looks[n], new Color(0.2f, 0.45f, 0.85f), Paint);
+                    var c0 = person.Root.transform.position + Vector3.up * 1.0f;
+                    var front = person.Root.transform.forward; var side = person.Root.transform.right;
+                    cam.transform.position = c0 + front * 3.0f + Vector3.up * 0.15f; cam.transform.LookAt(c0); yield return null; yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_perso" + n + "_face.png"));
+                    cam.transform.position = c0 + side * 3.0f + Vector3.up * 0.15f; cam.transform.LookAt(c0); yield return null; yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_perso" + n + "_profil.png"));
+                    for (var f = 0; f < 4; f++)
+                    {
+                        PeopleMeshes.Walk(person, 0.4f, 1.4f); yield return null; yield return null;
+                        Shoot(cam, Path.Combine(dir, tag + "_perso" + n + "_marche" + f + ".png"));
+                    }
+                }
+            }
             // TAXI_VIE=1 : la rue vit (dos du kiosque, grill et sa fumée en suite de 4 images espacées de 0,5 s, piéton de près).
             if (System.Environment.GetEnvironmentVariable("TAXI_VIE") == "1")
             {
