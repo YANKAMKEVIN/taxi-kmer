@@ -81,6 +81,7 @@ def join(objs, name):
     bpy.ops.object.join()
     b = bpy.context.active_object
     b.name = name
+    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)  # origine au monde : le maillage garde ses coordonnées
     b.select_set(False)
     return b
 

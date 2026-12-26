@@ -61,13 +61,16 @@ namespace TaxiKmer.PlayModeTests
                 var sim = view.City.Traffic;
                 var simConfig = (TaxiKmer.Core.Traffic.TrafficConfig)typeof(TaxiKmer.Core.Traffic.TrafficSim).GetField("_config", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sim);
                 simConfig.minSpawnGapMeters = 4f; // vitrine : véhicules serrés pour la prise de vue
-                var kinds = new[] { "Minibus", "Taxi", "Car", "Moto", "Car", "Taxi" };
+                var kinds = new[] { "Moto", "Minibus", "Taxi", "Car", "Moto", "Car" };
                 var spawned = new System.Collections.Generic.List<TaxiKmer.Core.Traffic.TrafficVehicle>();
+                var spawnedNames = new System.Collections.Generic.List<string>();
+                var shotMoto = false;
+                var shotBus = false;
                 for (var i = 0; i < kinds.Length; i++)
                 {
                     if (!System.Enum.TryParse<TaxiKmer.Core.Traffic.VehicleKind>(kinds[i], out var kind)) kind = TaxiKmer.Core.Traffic.VehicleKind.Car;
                     var v = sim.TrySpawn(0, 95f + i * 8.5f, kind);
-                    if (v != null) spawned.Add(v);
+                    if (v != null) { spawned.Add(v); spawnedNames.Add(kinds[i]); }
                 }
                 Time.timeScale = 0f; // les véhicules restent où on les a posés
                 yield return null;
@@ -91,7 +94,10 @@ namespace TaxiKmer.PlayModeTests
                     Shoot(cam2, Path.Combine(dir, tag + "_trafic_face.png"));
                     foreach (var v in spawned)
                     {
-                        if (v.Kind != TaxiKmer.Core.Traffic.VehicleKind.Moto && kinds[spawned.IndexOf(v)] != "Minibus") continue;
+                        var isBus = spawnedNames[spawned.IndexOf(v)] == "Minibus" && v.Kind != TaxiKmer.Core.Traffic.VehicleKind.Moto;
+                        if (v.Kind != TaxiKmer.Core.Traffic.VehicleKind.Moto && !isBus) continue;
+                        if (v.Kind == TaxiKmer.Core.Traffic.VehicleKind.Moto ? shotMoto : shotBus) continue;
+                        if (v.Kind == TaxiKmer.Core.Traffic.VehicleKind.Moto) shotMoto = true; else shotBus = true;
                         var vf = new Vector3(v.DirX, 0f, v.DirZ);
                         var vr = new Vector3(vf.z, 0f, -vf.x);
                         var at = new Vector3(v.X, 0.9f, v.Z);
