@@ -49,6 +49,8 @@ namespace TaxiKmer.Core.World
                 WallQuad(walls, ax, az, bx, bz, 0f, wallTop, u0, u1, nx, nz, 0f);
 
                 if (!s.Detailed || len < 2.2f) continue;
+                if (s.Roof == RoofKind.Concrete)
+                    FacadeDetails.Slab(set[CitySlot.RoofConcrete], ax, az, ex / len, ez / len, 0f, len, wallTop - 0.02f, wallTop + 0.09f, nx, nz, 0.12f);
                 if (s.HasFacade && !shopDone && len >= c.facadeMinWidth && facesRoute((ax + bx) / 2f, (az + bz) / 2f, nx, nz))
                 {
                     // Façade photo sur toute la hauteur du mur côté route ; elle remplace fenêtres et devanture de ce mur.
@@ -56,6 +58,9 @@ namespace TaxiKmer.Core.World
                     PhotoQuads(set[CitySlot.Facades], ax, az, ex / len, ez / len, len, 0f, wallTop, nx, nz, s.Facade, c, true);
                     continue;
                 }
+                FacadeDetails.Plinth(set, ax, az, ex / len, ez / len, len, nx, nz);
+                for (var level = 1; level < s.Levels; level++)
+                    FacadeDetails.Cordon(set, ax, az, ex / len, ez / len, len, level * c.levelHeight, nx, nz);
                 var shopSide = s.Shop && !shopDone && len >= 3f && facesRoute((ax + bx) / 2f, (az + bz) / 2f, nx, nz);
                 if (shopSide) shopDone = true; // une devanture par boutique, sur le mur côté route
                 for (var level = 0; level < s.Levels; level++)
@@ -77,6 +82,7 @@ namespace TaxiKmer.Core.World
                     break;
                 default:
                     FlatRoof(set[CitySlot.RoofConcrete], xz, height);
+                    if (s.Detailed && s.Sign % 3 == 0) RoofTank(set, xz, wallTop);
                     break;
             }
         }
@@ -169,9 +175,14 @@ namespace TaxiKmer.Core.World
                 if (door && k == count / 2)
                 {
                     AtlasQuad(m, ax, az, dx, dz, center - 0.5f, 1f, y, y + 2.15f, nx, nz, s.Door, 4, 4);
+                    FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.5f, 1f, y + 2.05f, y + 2.15f, nx, nz);
                     continue;
                 }
                 AtlasQuad(m, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, s.Window, 4, 4);
+                FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                // Un balcon par étage sur un mur large, une travée sur deux selon le style du bâtiment.
+                if (y > 0.1f && count >= 3 && k == count / 2 && (s.Sign + (int)(y / c.levelHeight)) % 2 == 0)
+                    FacadeDetails.Balcony(set, ax, az, dx, dz, center, 1.9f, y + 0.02f, nx, nz);
             }
         }
 
@@ -184,6 +195,7 @@ namespace TaxiKmer.Core.World
             var step = len / count;
             for (var k = 0; k < count; k++)
                 AtlasQuad(m, ax, az, dx, dz, step * k + 0.25f, step - 0.5f, 0f, 2.45f, nx, nz, 14 + (k + s.Sign) % 2, 4, 4);
+            if (len >= 3f) FacadeDetails.Awning(set, ax, az, dx, dz, 0.2f, len - 0.4f, 2.5f, s.Sign, nx, nz);
             var signWidth = Math.Min(len - 0.3f, 6.5f);
             AtlasQuad(set[CitySlot.Signs], ax, az, dx, dz, (len - signWidth) / 2f, signWidth, 2.55f, Math.Min(c.levelHeight - 0.05f, 2.55f + signWidth / 4f),
                 nx, nz, s.Sign, 2, 8);
@@ -227,6 +239,13 @@ namespace TaxiKmer.Core.World
             // Pan côté p0-p1 et pan côté p2-p3 (u le long du faîte, v dans la pente : ondulations dans la pente).
             AddPanel(roof, q[0], q[1], r1, r0, span, slope, up);
             AddPanel(roof, q[2], q[3], r0, r1, span, slope, up);
+            // Planches de rive sous les bords du toit et faîtière : l'épaisseur de la tôle se lit de la rue.
+            var rim = set[CitySlot.RoofConcrete];
+            FacadeDetails.Fascia(rim, q[0], q[1], 0.16f);
+            FacadeDetails.Fascia(rim, q[2], q[3], 0.16f);
+            FacadeDetails.Fascia(rim, q[1], q[2], 0.16f);
+            FacadeDetails.Fascia(rim, q[3], q[0], 0.16f);
+            FacadeDetails.Fascia(rim, new Vec3(r0.X, r0.Y + 0.1f, r0.Z), new Vec3(r1.X, r1.Y + 0.1f, r1.Z), 0.1f);
             // Pignons (triangles sous le faîte, dans le matériau du mur).
             Gable(walls, p[3], p[0], r0, center);
             Gable(walls, p[1], p[2], r1, center);
@@ -250,6 +269,14 @@ namespace TaxiKmer.Core.World
             var ib = m.AddVertex(b, w, b.Y / WallTile);
             var it = m.AddVertex(top, w / 2f, top.Y / WallTile);
             m.AddTriangle(ia, ib, it, outward);
+        }
+
+        private static void RoofTank(MeshSet set, float[] xz, float y)
+        {
+            float cx = 0f, cz = 0f;
+            var n = xz.Length / 2;
+            for (var i = 0; i < n; i++) { cx += xz[i * 2]; cz += xz[i * 2 + 1]; }
+            FacadeDetails.WaterTank(set, cx / n, cz / n, y);
         }
 
         private static Vec3 Mid(Vec3 a, Vec3 b, float y) => new Vec3((a.X + b.X) / 2f, y, (a.Z + b.Z) / 2f);

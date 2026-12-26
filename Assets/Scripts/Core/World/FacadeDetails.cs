@@ -1,0 +1,123 @@
+using System;
+
+namespace TaxiKmer.Core.World
+{
+    /// <summary>
+    /// Reliefs collés aux murs d'un bâtiment (lot « visible 3 ») : soubassement, cordons d'étage, appuis et linteaux de
+    /// fenêtres, balcons à garde-corps, auvents de boutique, corniches et débords de toit. Chaque relief est un petit pavé
+    /// sans face arrière : il donne des ombres et des arêtes là où les murs étaient lisses. Logique pure.
+    /// </summary>
+    public static class FacadeDetails
+    {
+        /// <summary>
+        /// Pavé posé sur le mur (a → b, direction unitaire d, normale extérieure n) : de <paramref name="from"/> sur
+        /// <paramref name="width"/> m le long du mur, de y0 à y1, sur <paramref name="depth"/> m vers l'extérieur
+        /// (à partir de <paramref name="start"/> m du mur). Sans face contre le mur ni dessous (sauf <paramref name="under"/>).
+        /// </summary>
+        public static void Slab(MeshData m, float ax, float az, float dx, float dz, float from, float width, float y0, float y1,
+            float nx, float nz, float depth, float start = 0f, bool under = false)
+        {
+            if (width <= 0f || y1 <= y0 || depth <= start) return;
+            float x0 = ax + dx * from, z0 = az + dz * from, x1 = ax + dx * (from + width), z1 = az + dz * (from + width);
+            float fx0 = x0 + nx * depth, fz0 = z0 + nz * depth, fx1 = x1 + nx * depth, fz1 = z1 + nz * depth;
+            float sx0 = x0 + nx * start, sz0 = z0 + nz * start, sx1 = x1 + nx * start, sz1 = z1 + nz * start;
+            const float tile = 3f;
+            var u0 = from / tile;
+            var u1 = (from + width) / tile;
+            var facing = new Vec3(nx, 0, nz);
+            // Face avant.
+            Quad(m, new Vec3(fx0, y0, fz0), new Vec3(fx1, y0, fz1), new Vec3(fx1, y1, fz1), new Vec3(fx0, y1, fz0), u0, u1, y0 / tile, y1 / tile, facing);
+            // Dessus.
+            var dtop = (depth - start) / tile;
+            Quad(m, new Vec3(sx0, y1, sz0), new Vec3(sx1, y1, sz1), new Vec3(fx1, y1, fz1), new Vec3(fx0, y1, fz0), u0, u1, 0f, dtop, new Vec3(0, 1, 0));
+            if (under)
+                Quad(m, new Vec3(sx0, y0, sz0), new Vec3(sx1, y0, sz1), new Vec3(fx1, y0, fz1), new Vec3(fx0, y0, fz0), u0, u1, 0f, dtop, new Vec3(0, -1, 0));
+            // Flancs.
+            var left = new Vec3(-dx, 0, -dz);
+            var right = new Vec3(dx, 0, dz);
+            Quad(m, new Vec3(sx0, y0, sz0), new Vec3(fx0, y0, fz0), new Vec3(fx0, y1, fz0), new Vec3(sx0, y1, sz0), 0f, dtop, y0 / tile, y1 / tile, left);
+            Quad(m, new Vec3(sx1, y0, sz1), new Vec3(fx1, y0, fz1), new Vec3(fx1, y1, fz1), new Vec3(sx1, y1, sz1), 0f, dtop, y0 / tile, y1 / tile, right);
+        }
+
+        private static void Quad(MeshData m, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float u1, float v0, float v1, Vec3 facing)
+        {
+            var ia = m.AddVertex(a, u0, v0);
+            var ib = m.AddVertex(b, u1, v0);
+            var ic = m.AddVertex(c, u1, v1);
+            var id = m.AddVertex(d, u0, v1);
+            m.AddTriangle(ia, ib, ic, facing);
+            m.AddTriangle(ia, ic, id, facing);
+        }
+
+        /// <summary>Soubassement : bande de béton qui déborde en pied de mur.</summary>
+        public static void Plinth(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz) =>
+            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, 0f, 0.5f, nx, nz, 0.07f);
+
+        /// <summary>Cordon d'étage : fine saillie à la hauteur du plancher du niveau <paramref name="y"/>.</summary>
+        public static void Cordon(MeshSet set, float ax, float az, float dx, float dz, float len, float y, float nx, float nz) =>
+            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, y - 0.1f, y + 0.12f, nx, nz, 0.09f);
+
+        /// <summary>Appui et linteau d'une fenêtre dont le bord gauche est à <paramref name="from"/> et la largeur <paramref name="width"/>.</summary>
+        public static void WindowFrame(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float sillY, float topY,
+            float nx, float nz)
+        {
+            var m = set[CitySlot.RoofConcrete];
+            Slab(m, ax, az, dx, dz, from - 0.1f, width + 0.2f, sillY - 0.1f, sillY, nx, nz, 0.14f, 0f, true);
+            Slab(m, ax, az, dx, dz, from - 0.08f, width + 0.16f, topY, topY + 0.1f, nx, nz, 0.1f);
+        }
+
+        /// <summary>Balcon d'étage : dalle, garde-corps plein devant et aux deux bouts.</summary>
+        public static void Balcony(MeshSet set, float ax, float az, float dx, float dz, float center, float width, float y,
+            float nx, float nz)
+        {
+            const float depth = 0.95f;
+            var from = center - width / 2f;
+            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, from, width, y - 0.16f, y, nx, nz, depth, 0f, true);
+            var rail = set[CitySlot.Lamp];
+            Slab(rail, ax, az, dx, dz, from, width, y, y + 0.95f, nx, nz, depth, depth - 0.06f, true);
+            Slab(rail, ax, az, dx, dz, from, 0.06f, y, y + 0.95f, nx, nz, depth - 0.06f, 0f, true);
+            Slab(rail, ax, az, dx, dz, from + width - 0.06f, 0.06f, y, y + 0.95f, nx, nz, depth - 0.06f, 0f, true);
+        }
+
+        /// <summary>Auvent incliné au-dessus d'une devanture, de couleur variable (emplacements Umbrella0-2).</summary>
+        public static void Awning(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float yTop, int colour,
+            float nx, float nz)
+        {
+            var m = set.Get(PropBuilder.Umbrella0 + ((colour % 3) + 3) % 3);
+            const float depth = 1.15f;
+            const float drop = 0.35f;
+            float x0 = ax + dx * from, z0 = az + dz * from, x1 = ax + dx * (from + width), z1 = az + dz * (from + width);
+            var top0 = new Vec3(x0, yTop, z0);
+            var top1 = new Vec3(x1, yTop, z1);
+            var low0 = new Vec3(x0 + nx * depth, yTop - drop, z0 + nz * depth);
+            var low1 = new Vec3(x1 + nx * depth, yTop - drop, z1 + nz * depth);
+            var up = new Vec3(nx * 0.4f, 1f, nz * 0.4f);
+            var down = new Vec3(-nx * 0.4f, -1f, -nz * 0.4f);
+            var w = width / 3f;
+            Quad(m, top0, top1, low1, low0, 0f, w, 0f, 0.4f, up);
+            Quad(m, top0, top1, low1, low0, 0f, w, 0f, 0.4f, down);
+            // Volant tombant devant.
+            Quad(m, low0, low1, new Vec3(low1.X, yTop - drop - 0.2f, low1.Z), new Vec3(low0.X, yTop - drop - 0.2f, low0.Z), 0f, w, 0f, 0.2f,
+                new Vec3(nx, 0, nz));
+        }
+
+        /// <summary>Débord de toit à deux pans : planche de rive sur le tour et faîtière.</summary>
+        public static void Fascia(MeshData m, Vec3 a, Vec3 b, float drop)
+        {
+            var nx = b.Z - a.Z;
+            var nz = a.X - b.X;
+            var facing = new Vec3(nx, 0, nz);
+            Quad(m, new Vec3(a.X, a.Y - drop, a.Z), new Vec3(b.X, b.Y - drop, b.Z), b, a, 0f, (float)Math.Sqrt(nx * nx + nz * nz) / 3f, 0f, 0.1f, facing);
+            Quad(m, new Vec3(a.X, a.Y - drop, a.Z), new Vec3(b.X, b.Y - drop, b.Z), b, a, 0f, (float)Math.Sqrt(nx * nx + nz * nz) / 3f, 0f, 0.1f,
+                new Vec3(-nx, 0, -nz));
+        }
+
+        /// <summary>Citerne d'eau en terrasse (pavé sur trois pieds courts), repère des toits de la ville.</summary>
+        public static void WaterTank(MeshSet set, float cx, float cz, float y)
+        {
+            WorldGeometry.AddBox(set[CitySlot.Lamp], cx, y + 0.35f, cz, 0.12f, 0.7f, 1.0f, 1f, 0f);
+            WorldGeometry.AddBox(set[CitySlot.Lamp], cx, y + 1.25f, cz, 1.3f, 1.1f, 1.3f, 1f, 0f);
+            WorldGeometry.AddBox(set[CitySlot.RoofConcrete], cx, y + 1.85f, cz, 1.4f, 0.1f, 1.4f, 1f, 0f);
+        }
+    }
+}

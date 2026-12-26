@@ -241,6 +241,7 @@ namespace TaxiKmer.World
             }
             var frontage = Frontage.Plan(fConfig, data.route?.xz, edges, Blocked, NearJunction, 4049);
             Sidewalk.Build((x, z) => GetSet(sidewalks, Cell(x, z)), fConfig, data.route?.xz, edges, NearJunction);
+            RoadWear.Build((x, z) => GetSet(sidewalks, Cell(x, z)), data.route?.xz, edges, NearJunction, 9127);
             var front = new Dictionary<Vector2Int, MeshSet>();
             var cityStyle = LoadStyle(); // atlas des façades photo
             foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);
