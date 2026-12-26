@@ -104,6 +104,7 @@ namespace TaxiKmer.Driving
             SyncLights();
             SyncVehicles();
             SyncPeople();
+            SyncCrowdLod();
         }
 
         // ---------- Feux tricolores ----------
@@ -432,6 +433,25 @@ namespace TaxiKmer.Driving
                 person.Root.transform.SetPositionAndRotation(new Vector3(s.X, 0f, s.Z),
                     face.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(face, Vector3.up) : Quaternion.identity);
                 GroundShadow.Add(person.Root.transform, 0.5f, 0.5f);
+                _crowd.Add(person);
+            }
+        }
+
+        private readonly List<PersonParts> _crowd = new List<PersonParts>();
+        private int _lodTick;
+
+        /// <summary>Foule immobile : les bras des silhouettes lointaines ne sont plus dessinés (revérifié toutes les 20 images).</summary>
+        private void SyncCrowdLod()
+        {
+            if (_crowd.Count == 0 || ++_lodTick % 20 != 0) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            var camPos = cam.transform.position;
+            var farSqr = PeopleMeshes.FarMeters * PeopleMeshes.FarMeters;
+            foreach (var person in _crowd)
+            {
+                var d = person.Root.transform.position - camPos; d.y = 0f;
+                PeopleMeshes.SetFar(person, d.sqrMagnitude > farSqr);
             }
         }
 

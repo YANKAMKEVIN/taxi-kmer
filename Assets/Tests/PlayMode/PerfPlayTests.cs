@@ -72,6 +72,7 @@ namespace TaxiKmer.PlayModeTests
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 1000; // sans limite : on mesure le coût, pas la cadence visée
                 yield return new WaitForSeconds(8f);
+                var visGroups = new Dictionary<string, long>(); var visSamples = 0;
                 var dt = new List<float>(); var vis = new List<long>(); var tr = new List<long>(); var parts = new List<int>();
                 var rt = new RenderTexture(1280, 720, 24);
                 var px = new Texture2D(1, 1);
@@ -108,9 +109,11 @@ namespace TaxiKmer.PlayModeTests
                             if (!r.isVisible) continue;
                             var mf = r.GetComponent<MeshFilter>();
                             if (mf == null || mf.sharedMesh == null) continue;
+                            var gname = new string(r.gameObject.name.Where(c => !char.IsDigit(c)).ToArray()).Trim();
+                            visGroups[gname] = visGroups.TryGetValue(gname, out var gv) ? gv + 1 : 1;
                             n++; for (var i = 0; i < mf.sharedMesh.subMeshCount; i++) ntri += mf.sharedMesh.GetIndexCount(i) / 3;
                         }
-                        vis.Add(n); tr.Add(ntri);
+                        vis.Add(n); tr.Add(ntri); visSamples++;
                         var pc = 0; foreach (var s in systems) if (s != null) pc += s.particleCount;
                         parts.Add(pc);
                     }
@@ -120,6 +123,7 @@ namespace TaxiKmer.PlayModeTests
                 double Mean(IEnumerable<long> v) => v.Count() == 0 ? 0 : v.Average();
                 sb.AppendLine($"[{level}] images={dt.Count} ms_moy={dt.Average():0.00} ms_p95={dt[(int)(dt.Count * 0.95)]:0.00} " +
                     $"objets_visibles_moy={vis.Average():0} tris_visibles_moy={tr.Average():0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
+                sb.AppendLine($"[{level}] visibles par nom (moyenne par image) : " + string.Join(" ; ", visGroups.OrderByDescending(kv => kv.Value).Take(14).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
                 // Plus gros groupes de triangles de la scène (géométrie active, à l'instant de la mesure).
                 var groups = new Dictionary<string, long>();
                 long total = 0;

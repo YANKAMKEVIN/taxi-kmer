@@ -117,7 +117,7 @@ namespace TaxiKmer.Driving
 
         /// <summary>Construit une silhouette (corps et jambes) sous <paramref name="parent"/>, à l'origine, face à +z.</summary>
         /// <summary>Distance (m) au-delà de laquelle bras et avant-bras ne sont plus dessinés : à cette distance ils pèsent des appels de dessin pour quelques pixels.</summary>
-        public const float FarMeters = 30f;
+        public const float FarMeters = 25f;
 
         /// <summary>Passe une silhouette en « loin » (bras et avant-bras cachés) ou la rétablit ; sans effet si l'état ne change pas.</summary>
         public static void SetFar(PersonParts p, bool far)
