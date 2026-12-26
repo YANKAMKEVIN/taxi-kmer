@@ -394,7 +394,7 @@ namespace TaxiKmer.Driving
             UpdateTutorial(dt, state);
             AllocProbe.Mark("tutoriel");
 
-            _clients.Sync(Street, City, _camera);
+            _clients.Sync(Street, City, _camera, !_menu.Frozen);
             AllocProbe.Mark("silhouettes");
             _markers.Sync(Street, _police, state.Along, _camera);
             AllocProbe.Mark("repères");

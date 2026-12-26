@@ -83,7 +83,7 @@ namespace TaxiKmer.Driving
             (_people[a].Root.transform.position - _sortFrom).sqrMagnitude.CompareTo((_people[b].Root.transform.position - _sortFrom).sqrMagnitude);
 
         /// <summary>À chaque image : une silhouette par client qui attend, une bulle par client qui appelle.</summary>
-        public void Sync(Street street, CityLife city, Camera camera)
+        public void Sync(Street street, CityLife city, Camera camera, bool showBubbles = true)
         {
             _seen.Clear();
             foreach (var c in street.Waiting) _seen.Add(c);
@@ -109,6 +109,7 @@ namespace TaxiKmer.Driving
                 }
                 if (c.Calling) _calling.Add(c);
             }
+            if (!showBubbles) _calling.Clear(); // menu ou pause : aucune bulle par-dessus
             // Le plus proche d'abord : sa bulle reste à sa place, les suivantes montent si elles la chevauchent.
             _sortFrom = _taxi.transform.position;
             _calling.Sort(_byDistance);
@@ -216,7 +217,7 @@ namespace TaxiKmer.Driving
             var size = new Vector2(pad + iconSlot + pad * 0.6f + textW + pad, font * 1.6f);
             var pointer = font * 0.45f;
 
-            var pos = new Vector2(screen.x, screen.y + pointer * 0.7f);
+            var pos = new Vector2(screen.x, Mathf.Min(screen.y + pointer * 0.7f, h * 0.8f - font * 1.6f)); // jamais sur la jauge ni la frise du haut
             for (var guard = 0; guard < 10; guard++)
             {
                 var r = new Rect(pos.x - size.x / 2f, pos.y, size.x, size.y);
@@ -226,6 +227,7 @@ namespace TaxiKmer.Driving
                     if (!p.Overlaps(r)) continue;
                     overlap = true;
                     pos.y = p.yMax + 2f;
+                    if (pos.y + size.y > h * 0.8f) pos.y = Mathf.Max(0f, p.yMin - size.y - 2f); // plus de place au-dessus : sous la bulle
                 }
                 if (!overlap) { _placed.Add(r); break; }
             }

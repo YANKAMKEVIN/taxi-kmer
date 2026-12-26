@@ -19,20 +19,38 @@ namespace TaxiKmer.PlayModeTests
             Directory.CreateDirectory(dir);
             SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-ui-" + System.Guid.NewGuid());
             Debug.Log("[UiVues] start");
+            // Écran titre : le temps y est en pause, donc attentes en temps réel.
+            StreetView.TitleDone = false;
+            SceneManager.LoadScene("Monde");
+            yield return null;
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Grab(Path.Combine(dir, tag + "_titre.png"));
             StreetView.TitleDone = true;
             SceneManager.LoadScene("Monde");
             yield return null;
-            yield return new WaitForSeconds(4f);
+            yield return new WaitForSecondsRealtime(4f);
             var view = Object.FindFirstObjectByType<StreetView>();
             view.Street.Shift.Clock.Advance(300f);
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSecondsRealtime(1f);
             yield return Grab(Path.Combine(dir, tag + "_conduite_hud.png"));
             var ledger = view.Street.Shift.Ledger;
             ledger.AddFare(7400);
             ledger.AddDistance(52000f);
             view.Street.Shift.Clock.Advance(1e6f);
-            yield return new WaitForSeconds(7f);
+            yield return new WaitForSecondsRealtime(7f);
             yield return Grab(Path.Combine(dir, tag + "_bilan.png"));
+            // Pause et réglages d'une journée neuve.
+            SceneManager.LoadScene("Monde");
+            yield return null;
+            yield return new WaitForSecondsRealtime(4f);
+            view = Object.FindFirstObjectByType<StreetView>();
+            var menu = (TaxiKmer.Core.Ux.GameMenu)typeof(StreetView).GetField("_menu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(view);
+            menu.Pause();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Grab(Path.Combine(dir, tag + "_pause.png"));
+            menu.OpenSettings();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Grab(Path.Combine(dir, tag + "_reglages.png"));
             SaveService.DirectoryForTests = null;
             StreetView.TitleDone = false;
         }
@@ -41,7 +59,7 @@ namespace TaxiKmer.PlayModeTests
         private static IEnumerator Grab(string path)
         {
             yield return null;
-            const int w = 1560, h = 720;
+            int w = Screen.width, h = Screen.height; // taille réelle de l'écran : les interfaces se calent sur Screen.height
             var cam = Camera.main;
             var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
             var modes = new System.Collections.Generic.List<(Canvas c, RenderMode m, Camera cam, float d)>();

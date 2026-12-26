@@ -83,7 +83,7 @@ namespace TaxiKmer.Driving
             _clock.fontSize = Mathf.RoundToInt(h * 0.052f * (lastHour ? 1f + 0.08f * UiKit.Pulse(3.5f) : 1f));
             UiKit.PlaceTopLeft(_clock.rectTransform, x + h * 0.028f, y + h * 0.012f, h * 0.17f, h * 0.065f);
             _day.text = dayLabel;
-            _day.fontSize = Mathf.RoundToInt(h * 0.021f);
+            _day.fontSize = Mathf.RoundToInt(h * 0.026f);
             UiKit.PlaceTopLeft(_day.rectTransform, x + h * 0.03f, y + h * 0.074f, h * 0.17f, h * 0.03f);
             _dayFill.color = late ? LateColor : DayColor;
             UiKit.PlaceTopLeft(_dayTrack.rectTransform, x + h * 0.03f, y + h * 0.106f, h * 0.13f, h * 0.007f);
@@ -101,7 +101,7 @@ namespace TaxiKmer.Driving
             _revenue.fontSize = Mathf.RoundToInt(h * 0.045f);
             UiKit.PlaceTopLeft(_revenue.rectTransform, rx, y + h * 0.014f, h * 0.28f, h * 0.06f);
             _caption.text = HudGauges.VersementCaption(toward, versement, spent);
-            _caption.fontSize = Mathf.RoundToInt(h * 0.019f);
+            _caption.fontSize = Mathf.RoundToInt(h * 0.025f);
             _caption.horizontalOverflow = HorizontalWrapMode.Wrap; // reste dans le panneau (rapetisse si besoin)
             _caption.resizeTextForBestFit = true;
             _caption.resizeTextMaxSize = _caption.fontSize;
@@ -117,7 +117,7 @@ namespace TaxiKmer.Driving
             UiKit.PlaceTopLeft(_band.rectTransform, x, by, h * PanelW, h * BandH);
             _reputation.enabled = !string.IsNullOrEmpty(reputationLabel);
             _reputation.text = reputationLabel;
-            _reputation.fontSize = Mathf.RoundToInt(h * 0.019f);
+            _reputation.fontSize = Mathf.RoundToInt(h * 0.025f);
             UiKit.PlaceTopLeft(_reputation.rectTransform, x + h * 0.25f, by, h * 0.23f, h * BandH);
             var tank = shift.Tank;
             _fuelTrack.gameObject.SetActive(tank != null);
@@ -125,12 +125,12 @@ namespace TaxiKmer.Driving
             _band.gameObject.SetActive(tank != null || _reputation.enabled);
             if (tank == null) return;
             var low = tank.IsLow;
-            UiKit.PlaceTopLeft(_fuelTrack.rectTransform, x + h * 0.03f, by + h * 0.021f, h * 0.09f, h * 0.008f);
+            UiKit.PlaceTopLeft(_fuelTrack.rectTransform, x + h * 0.03f, by + h * 0.026f, h * 0.09f, h * 0.008f);
             Fill(_fuelFill.rectTransform, tank.Fraction);
             _fuelFill.color = low ? FuelLow : FuelColor;
             _fuel.text = FuelGauge.Label(tank);
             _fuel.color = low ? FuelLow : Color.white;
-            _fuel.fontSize = Mathf.RoundToInt(h * 0.019f);
+            _fuel.fontSize = Mathf.RoundToInt(h * 0.025f);
             UiKit.PlaceTopLeft(_fuel.rectTransform, x + h * 0.13f, by, h * 0.12f, h * BandH);
         }
 

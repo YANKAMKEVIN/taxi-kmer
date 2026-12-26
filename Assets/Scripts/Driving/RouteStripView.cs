@@ -123,7 +123,7 @@ namespace TaxiKmer.Driving
             _lineY = h * 0.1f;
             Place(_line, _x0 + _width / 2f, _lineY, _width, h * 0.006f);
 
-            var fontPx = Mathf.RoundToInt(h * 0.021f);
+            var fontPx = Mathf.RoundToInt(h * 0.026f);
             var centers = new float[_stops.Length];
             var widths = new float[_stops.Length];
             for (var i = 0; i < _stops.Length; i++)
