@@ -3,7 +3,7 @@
     "rootNamespace": "TaxiKmer.Driving",
     "references": [
         "TaxiKmer.Core",
-        "TaxiKmer.World",
+        "TaxiKmer.World","TaxiKmer.Rendering",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

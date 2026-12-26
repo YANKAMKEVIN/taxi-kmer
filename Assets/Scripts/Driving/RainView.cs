@@ -12,6 +12,7 @@ namespace TaxiKmer.Driving
         public static bool Forced;
 
         private ParticleSystem _rain;
+        private ParticleSystem _splash;
         private Transform _wet;
         private Material _wetMaterial;
         private Transform _camera;
@@ -40,15 +41,15 @@ namespace TaxiKmer.Driving
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
                 main.startLifetime = 0.9f;
                 main.startSpeed = 0f;
-                main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.04f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.022f);
                 main.startColor = new Color(0.82f, 0.88f, 0.96f, 0.6f);
                 main.gravityModifier = 0f;
-                main.maxParticles = 2400;
+                main.maxParticles = 4400;
                 var emission = _rain.emission;
                 emission.rateOverTime = 0f;
                 var shape = _rain.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(60f, 1f, 60f);
+                shape.scale = new Vector3(64f, 1f, 64f);
                 var velocity = _rain.velocityOverLifetime;
                 velocity.enabled = true;
                 velocity.space = ParticleSystemSimulationSpace.World;
@@ -64,6 +65,7 @@ namespace TaxiKmer.Driving
                 r.receiveShadows = false;
                 _rain.Play();
             }
+            if (material != null) BuildSplashes(material);
             // Sol mouillé : un grand carré sombre et bleuté, un peu transparent, juste au-dessus de la chaussée (0,03 m)
             // et sous les trottoirs (0,13 m) ; il suit la caméra.
             var wet = new GameObject("Sol mouillé");
@@ -84,17 +86,53 @@ namespace TaxiKmer.Driving
             _wet.gameObject.SetActive(false);
         }
 
+        /// <summary>Éclaboussures : petites bouffées blanches très brèves, posées au sol autour de la caméra.</summary>
+        private void BuildSplashes(Material material)
+        {
+            var go = new GameObject("Éclaboussures");
+            go.transform.SetParent(transform, false);
+            _splash = go.AddComponent<ParticleSystem>();
+            var main = _splash.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.3f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.2f);
+            main.startColor = new Color(0.85f, 0.9f, 1f, 0.5f);
+            main.maxParticles = 300;
+            var emission = _splash.emission;
+            emission.rateOverTime = 0f;
+            var shape = _splash.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(34f, 0.01f, 34f);
+            var size = _splash.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(1f, 1.6f)));
+            var color = _splash.colorOverLifetime;
+            color.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) });
+            color.color = g;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            _splash.Play();
+        }
+
         private void Update()
         {
             var target = Forced || StreetViewRaining ? 1f : 0f;
-            _level = Mathf.MoveTowards(_level, target, Time.deltaTime / 2f);
+            _level = Mathf.MoveTowards(_level, target, Time.deltaTime / 3f);
+            TaxiKmer.Rendering.DayLightView.Overcast = _level;
             if (_camera == null) return;
             var low = QualitySettings.names.Length > 0 && QualitySettings.names[QualitySettings.GetQualityLevel()] == "Bas";
             if (_rain != null)
             {
                 _rain.transform.position = _camera.position + Vector3.up * 14f;
                 var emission = _rain.emission;
-                emission.rateOverTime = low ? 0f : 1800f * _level;
+                emission.rateOverTime = low ? 0f : 4200f * _level;
+                if (_splash != null) { var se = _splash.emission; se.rateOverTime = low ? 0f : 520f * _level; _splash.transform.position = new Vector3(_camera.position.x, 0.12f, _camera.position.z); }
             }
             _wet.gameObject.SetActive(_level > 0.01f);
             if (_level > 0.01f)
@@ -105,6 +143,8 @@ namespace TaxiKmer.Driving
                 _wetMaterial.color = c;
             }
         }
+
+        private void OnDestroy() => TaxiKmer.Rendering.DayLightView.Overcast = 0f;
 
         /// <summary>Renseigné par la vue de rue à chaque image : la journée est-elle sous la pluie ?</summary>
         public bool StreetViewRaining { get; set; }

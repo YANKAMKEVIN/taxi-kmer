@@ -160,7 +160,7 @@ namespace TaxiKmer.PlayModeTests
                     for (var i = 0; i < 3; i++)
                     {
                         var toTaxi = t.position - arm.parent.position; toTaxi.y = 0f;
-                        cam.transform.position = body + toTaxi.normalized * 2.8f + Vector3.up * 0.2f;
+                        cam.transform.position = body + toTaxi.normalized * 2.4f + Vector3.up * 0.35f;
                         cam.transform.rotation = Quaternion.LookRotation(body - cam.transform.position);
                         yield return new WaitForSecondsRealtime(i == 0 ? 0.2f : 0.18f);
                         Shoot(cam, Path.Combine(dir, tag + "_appel_" + i + ".png"));

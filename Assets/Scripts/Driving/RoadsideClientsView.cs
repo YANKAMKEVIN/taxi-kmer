@@ -112,7 +112,7 @@ namespace TaxiKmer.Driving
                 // Il lève le bras et l'agite tant qu'il appelle (pas une fois accepté : il attend, bras baissé).
                 var waving = c.Calling && !accepted && showBubbles;
                 if (person.Arm.gameObject.activeSelf != waving) person.Arm.gameObject.SetActive(waving);
-                if (waving) person.Arm.localRotation = Quaternion.Euler(0f, 0f, -(32f + 18f * Mathf.Sin(Time.time * 9f + person.Root.GetHashCode())));  // le bras part vers le haut, penché vers l'extérieur, et s'agite
+                if (waving) person.Arm.localRotation = Quaternion.Euler(0f, 0f, -(38f + 28f * Mathf.Sin(Time.time * 9f + person.Root.GetHashCode())));  // le bras part vers le haut, penché vers l'extérieur, et s'agite
             }
             if (!showBubbles) _calling.Clear(); // menu ou pause : aucune bulle par-dessus
             // Le plus proche d'abord : sa bulle reste à sa place, les suivantes montent si elles la chevauchent.
@@ -162,8 +162,10 @@ namespace TaxiKmer.Driving
             // Bras droit levé qui salue le taxi quand le client appelle : pivot à l'épaule, caché tant qu'il n'appelle pas.
             var arm = new GameObject("Bras qui appelle").transform;
             arm.SetParent(root.transform, false);
-            arm.localPosition = new Vector3(0.24f, 1.42f, 0.04f);
-            Part(arm, PrimitiveType.Capsule, new Vector3(0f, 0.3f, 0f), new Vector3(0.1f, 0.3f, 0.1f), new Color(0.3f, 0.19f, 0.13f));
+            arm.localPosition = new Vector3(0.23f, 1.4f, 0.04f);
+            var skinColor = PeopleMeshes.Skins[(look / 3) % PeopleMeshes.Skins.Length];
+            Part(arm, PrimitiveType.Capsule, new Vector3(0f, 0.34f, 0f), new Vector3(0.13f, 0.34f, 0.13f), skinColor);   // bras de la couleur de sa peau
+            Part(arm, PrimitiveType.Sphere, new Vector3(0f, 0.72f, 0f), new Vector3(0.16f, 0.2f, 0.1f), skinColor);       // main ouverte
             arm.gameObject.SetActive(false);
             return new Person { Root = root, AcceptedMark = mark, Ring = ring, Arm = arm };
         }
