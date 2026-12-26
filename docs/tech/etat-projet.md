@@ -119,3 +119,11 @@
 
 **Lot visible 10 (codé mais jamais vu)** : `RainView` (gouttes autour de la caméra + voile sombre de sol mouillé qui monte et descend en fondu ; `RainView.Forced` pour captures/tests ; gouttes coupées au niveau Bas), test PlayMode `PluiePlayTests` (son de pluie monté, tonnerre joué, gouttes présentes, aucune erreur), bras de client corrigé (il pointait vers le bas), oiseaux recentrés sur la caméra (ils tournaient à 500 m), braises (plaque orange + étincelles), échappement plus fourni, linge (shader Cloth) plus mobile. Diagnostic : `docs/design/da/diagnostic-rendu.md`. Planche : `docs/design/da/monde-lot10-vu.png`. **Reste** : oiseaux à peine lisibles en vue de conduite, linge non mesuré image à image, performance téléphone non mesurée.
 
+
+
+## Lot visible 11 (branche claude/visible-11)
+
+- **11a post-traitement** : `Core/World/ColorGrade` (étalonnage par hauteur du soleil : plus chaud et plus contrasté au soleil bas, froid et désaturé la nuit, vignette qui monte), appliqué par `DayLightView` ; bloom léger dès Moyen ; occlusion ambiante URP (`Assets/Editor/PostFxSetup`, Moyen légère, Haut complète, Bas aucune). Tout est coupé au niveau Bas. Interrupteur de comparaison `PostFxSwitch.Off` (capture `TAXI_SANS_POST=1`). Planche : `docs/design/da/monde-lot11-post.png` ; l'effet est discret.
+- **11c marchandises** : `Core/World/MarketGoods` (tas de tomates, régimes de plantain, bassines, sacs de riz, tissus pliés) en cinq matériaux de couleur (`CitySlot.GoodsRed…GoodsBeige`, créés par `CityArtSetup`). Planche : `marche-lot11.png`.
+- **11b personnages** : `tools/art/blender/people.py` refait (bras séparés à pivot d'épaule, épaules arrondies, mains à doigts, cou, 3 tenues dont boubou, 5 coiffures) ; `PeopleMeshes` balance bras et buste en marche ; choix par `Core/World/PersonLook` (données par look, testé). Le FBX contient 3 corpulences x (3 tenues x 5 coiffures).
+- Questions ouvertes / non vérifié : perf sur téléphone (A17 non branché), niveau Bas non capturé, personnages avant/après pas au même point de vue, SSAO peu visible aux captures 640x480.

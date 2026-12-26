@@ -48,7 +48,7 @@ namespace TaxiKmer.Core.Tests
             PropBuilder.Build(set, new Prop { Kind = PropKind.Mango, X = 5, DirZ = 1, Scale = 1 }, c);
             PropBuilder.Build(set, new Prop { Kind = PropKind.Palm, X = 9, DirZ = 1, Scale = 1 }, c);
             PropBuilder.Build(set, new Prop { Kind = PropKind.Stall, X = 12, DirZ = 1, Scale = 1, Variant = 2 }, c);
-            foreach (var slot in new[] { PropBuilder.Pole, PropBuilder.Wire, PropBuilder.Trunk, (int)CitySlot.LeafCard, (int)CitySlot.FrondCard, PropBuilder.Stall, PropBuilder.Umbrella0 + 2, PropBuilder.Goods })
+            foreach (var slot in new[] { PropBuilder.Pole, PropBuilder.Wire, PropBuilder.Trunk, (int)CitySlot.LeafCard, (int)CitySlot.FrondCard, PropBuilder.Stall, PropBuilder.Umbrella0 + 2, (int)CitySlot.GoodsOrange, (int)CitySlot.GoodsGreen })
                 Assert.Greater(set.Get(slot).TriangleCount, 0, $"Emplacement {slot}");
             foreach (var kv in set.Slots) Assert.AreEqual(kv.Value.Vertices.Count, kv.Value.Uvs.Count);
         }
