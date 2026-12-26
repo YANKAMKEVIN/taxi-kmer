@@ -31,7 +31,7 @@ namespace TaxiKmer.Driving
         {
             var data = new MeshData();
             HorizonRidge.Build(data, radius, -20f, minH, maxH, 192, seed);
-            if (mont) HorizonRidge.AddPeak(data, radius, 1.1f, 0.14f, maxH * 1.5f, -20f);
+            if (mont) HorizonRidge.AddPeak(data, radius, 1.1f, 0.22f, maxH * 1.25f, -20f);
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
