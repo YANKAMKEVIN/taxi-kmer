@@ -185,7 +185,7 @@ def build_arm(c, outfit, s):
     for p_ in arm.data.polygons:
         if p_.center.z > sleeve_to: p_.material_index = MI["Top"]
     parts = [arm]
-    parts.append(sphere("épaule", (0.01 * s, 0, -0.02), (0.066 * wk, 0.07, 0.085), "Top", 12))
+    parts.append(sphere("épaule", (0.0, 0, -0.03), (0.054 * wk, 0.058, 0.072), "Top", 12))
     parts.append(sphere("coude", el, (0.052 * wk, 0.052, 0.05), "Top" if outfit == 2 else "Skin", 8))
     return parts
 

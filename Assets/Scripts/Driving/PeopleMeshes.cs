@@ -218,10 +218,13 @@ namespace TaxiKmer.Driving
             var c = Mathf.Cos(p.Phase); var sn = Mathf.Sin(p.Phase);
             p.ShinL.localRotation = Quaternion.Euler(k * 42f * Mathf.Max(0f, -c), 0f, 0f);
             p.ShinR.localRotation = Quaternion.Euler(k * 42f * Mathf.Max(0f, c), 0f, 0f);
-            p.ArmL.localRotation = Quaternion.Euler(-a * 1.35f, 0f, 3f * k);
-            p.ArmR.localRotation = Quaternion.Euler(a * 1.35f, 0f, -3f * k);
-            p.ForeL.localRotation = Quaternion.Euler(-k * (12f + 30f * Mathf.Max(0f, sn)), 0f, 0f);
-            p.ForeR.localRotation = Quaternion.Euler(-k * (12f + 30f * Mathf.Max(0f, -sn)), 0f, 0f);
+            // Balancement naturel : environ 28° vers l'avant, 18° vers l'arrière, opposé à la jambe du même côté.
+            var t = a / 28f;                                       // de -1 à 1, positif = jambe gauche en arrière = bras gauche en avant
+            float Arm(float u) => -(u > 0f ? 28f : 18f) * u;
+            p.ArmL.localRotation = Quaternion.Euler(Arm(t), 0f, 3f * k);
+            p.ArmR.localRotation = Quaternion.Euler(Arm(-t), 0f, -3f * k);
+            p.ForeL.localRotation = Quaternion.Euler(-k * (10f + 14f * Mathf.Max(0f, t)), 0f, 0f);   // coude légèrement fléchi, un peu plus en avant
+            p.ForeR.localRotation = Quaternion.Euler(-k * (10f + 14f * Mathf.Max(0f, -t)), 0f, 0f);
             p.BodyTransform.localRotation = Quaternion.Euler(0f, -a * 0.25f, 0f);
         }
     }
