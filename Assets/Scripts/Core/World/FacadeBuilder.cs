@@ -179,10 +179,18 @@ namespace TaxiKmer.Core.World
                 {
                     AtlasQuad(m, ax, az, dx, dz, center - 0.5f, 1f, y, y + 2.15f, nx, nz, s.Door, 4, 4);
                     FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.5f, 1f, y + 2.05f, y + 2.15f, nx, nz);
+                    FacadeDetails.DoorSurround(set, ax, az, dx, dz, center - 0.5f, 1f, y, y + 2.15f, nx, nz);
                     continue;
                 }
                 AtlasQuad(m, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, s.Window, 4, 4);
                 FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                FacadeDetails.Reveal(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                // Variété déterministe par fenêtre : grille au rez-de-chaussée, sinon volet, climatiseur ou parabole.
+                var pick = Math.Abs(s.Sign * 31 + k * 17 + (int)(y * 3f)) % 7;
+                if (y < 0.1f) FacadeDetails.Grille(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                else if (pick == 0) FacadeDetails.Shutter(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, k % 2 == 0);
+                else if (pick == 1) FacadeDetails.AirCon(set, ax, az, dx, dz, center, y + 0.3f, nx, nz);
+                else if (pick == 2 && k == count - 1) FacadeDetails.Dish(set, ax, az, dx, dz, center + 0.8f, y + 1.7f, nx, nz);
                 // Un balcon par étage sur un mur large, une travée sur deux selon le style du bâtiment.
                 if (y > 0.1f && count >= 3 && k == count / 2 && (s.Sign + (int)(y / c.levelHeight)) % 2 == 0)
                     FacadeDetails.Balcony(set, ax, az, dx, dz, center, 1.9f, y + 0.02f, nx, nz);

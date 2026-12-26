@@ -82,6 +82,68 @@ namespace TaxiKmer.Core.World
             Slab(m, ax, az, dx, dz, from - 0.08f, width + 0.16f, topY, topY + 0.1f, nx, nz, 0.1f);
         }
 
+        /// <summary>
+        /// Embrasure : montants et traverses saillants autour d'une fenêtre, qui donnent l'impression d'une ouverture en creux
+        /// (ombre portée sur le crépi, arête nette) au lieu d'une image collée sur un mur plat.
+        /// </summary>
+        public static void Reveal(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float y0, float y1,
+            float nx, float nz)
+        {
+            var m = set[CitySlot.RoofConcrete];
+            const float jamb = 0.07f;
+            Slab(m, ax, az, dx, dz, from - jamb, jamb, y0, y1, nx, nz, 0.1f);
+            Slab(m, ax, az, dx, dz, from + width, jamb, y0, y1, nx, nz, 0.1f);
+        }
+
+        /// <summary>Grille de protection en fer devant une fenêtre ou une porte du rez-de-chaussée : cadre et barreaux verticaux.</summary>
+        public static void Grille(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float y0, float y1,
+            float nx, float nz)
+        {
+            var m = set[CitySlot.Lamp];
+            const float depth = 0.14f;
+            Slab(m, ax, az, dx, dz, from, width, y1 - 0.04f, y1, nx, nz, depth, 0.06f, true);
+            Slab(m, ax, az, dx, dz, from, width, y0, y0 + 0.04f, nx, nz, depth, 0.06f, true);
+            var bars = Math.Max(2, (int)(width / 0.18f));
+            for (var i = 0; i <= bars; i++)
+                Slab(m, ax, az, dx, dz, from + (width - 0.03f) * i / bars, 0.03f, y0, y1, nx, nz, depth, 0.1f);
+        }
+
+        /// <summary>Volet de bois à demi ouvert sur un côté de la fenêtre (pris dans le matériau de rive).</summary>
+        public static void Shutter(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float y0, float y1,
+            float nx, float nz, bool left)
+        {
+            var m = set.Get(PropBuilder.Stall);
+            var w = width * 0.5f;
+            Slab(m, ax, az, dx, dz, left ? from - w * 0.8f : from + width - w * 0.2f, w, y0, y1, nx, nz, 0.12f, 0f, true);
+        }
+
+        /// <summary>Climatiseur en caisson sous une fenêtre : boîtier clair et grille sombre, avec une goutte de rouille dessous.</summary>
+        public static void AirCon(MeshSet set, float ax, float az, float dx, float dz, float center, float y,
+            float nx, float nz)
+        {
+            Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, center - 0.4f, 0.8f, y, y + 0.5f, nx, nz, 0.36f, 0f, true);
+            Slab(set[CitySlot.Lamp], ax, az, dx, dz, center - 0.3f, 0.6f, y + 0.08f, y + 0.4f, nx, nz, 0.37f, 0.35f);
+        }
+
+        /// <summary>Antenne parabolique sur un bras fixé au mur : bras, disque incliné (pavé fin) et tête de réception.</summary>
+        public static void Dish(MeshSet set, float ax, float az, float dx, float dz, float center, float y, float nx, float nz)
+        {
+            var m = set[CitySlot.RoofConcrete];
+            Slab(set[CitySlot.Lamp], ax, az, dx, dz, center - 0.03f, 0.06f, y, y + 0.1f, nx, nz, 0.5f);
+            Slab(m, ax, az, dx, dz, center - 0.32f, 0.64f, y + 0.1f, y + 0.72f, nx, nz, 0.62f, 0.5f);
+            Slab(set[CitySlot.Lamp], ax, az, dx, dz, center - 0.02f, 0.04f, y + 0.4f, y + 0.46f, nx, nz, 0.95f, 0.62f);
+        }
+
+        /// <summary>Marche et encadrement de porte : perron de béton et deux pilastres.</summary>
+        public static void DoorSurround(MeshSet set, float ax, float az, float dx, float dz, float from, float width, float y, float top,
+            float nx, float nz)
+        {
+            var m = set[CitySlot.RoofConcrete];
+            Slab(m, ax, az, dx, dz, from - 0.3f, width + 0.6f, y, y + 0.16f, nx, nz, 0.55f, 0f, true);
+            Slab(m, ax, az, dx, dz, from - 0.14f, 0.14f, y + 0.16f, top, nx, nz, 0.12f);
+            Slab(m, ax, az, dx, dz, from + width, 0.14f, y + 0.16f, top, nx, nz, 0.12f);
+        }
+
         /// <summary>Balcon d'étage : dalle, garde-corps plein devant et aux deux bouts.</summary>
         public static void Balcony(MeshSet set, float ax, float az, float dx, float dz, float center, float width, float y,
             float nx, float nz)
