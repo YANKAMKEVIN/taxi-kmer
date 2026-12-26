@@ -36,8 +36,8 @@ namespace TaxiKmer.EditorTools
         private static readonly Tier[] Tiers =
         {
             new Tier { Name = "Bas", RenderScale = 0.7f, Shadows = false, SoftShadows = false, ShadowDistance = 0f, ShadowResolution = 512, Msaa = 1, Hdr = false, LodBias = 0.5f },
-            new Tier { Name = "Moyen", RenderScale = 0.85f, Shadows = true, SoftShadows = false, ShadowDistance = 35f, ShadowResolution = 1024, Msaa = 1, Hdr = false, LodBias = 1f },
-            new Tier { Name = "Haut", RenderScale = 1f, Shadows = true, SoftShadows = true, ShadowDistance = 70f, ShadowResolution = 2048, Msaa = 4, Hdr = true, LodBias = 1.5f },
+            new Tier { Name = "Moyen", RenderScale = 0.85f, Shadows = true, SoftShadows = false, ShadowDistance = 60f, ShadowResolution = 2048, Msaa = 1, Hdr = false, LodBias = 1f },
+            new Tier { Name = "Haut", RenderScale = 1f, Shadows = true, SoftShadows = true, ShadowDistance = 100f, ShadowResolution = 2048, Msaa = 4, Hdr = true, LodBias = 1.5f },
         };
 
         [MenuItem("Taxi Kmer/Configurer le projet")]
@@ -81,6 +81,7 @@ namespace TaxiKmer.EditorTools
             Set(so, "m_AdditionalLightShadowsSupported", false);
             Set(so, "m_SoftShadowsSupported", tier.SoftShadows);
             Set(so, "m_ShadowDistance", tier.ShadowDistance);
+            Set(so, "m_ShadowCascadeCount", tier.Name == "Haut" ? 2 : 1);
             Set(so, "m_MainLightShadowmapResolution", tier.ShadowResolution);
             Set(so, "m_MSAA", tier.Msaa);
             Set(so, "m_SupportsHDR", tier.Hdr);

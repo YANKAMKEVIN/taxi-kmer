@@ -54,6 +54,18 @@ namespace TaxiKmer.PlayModeTests
             cam.transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.7f - cam.transform.position);
             yield return null;
             Shoot(cam, Path.Combine(dir, tag + "_arriere_droit.png"));
+            // TAXI_FACADE=1 : les murs à gauche de la route, vus de près (embrasures, grilles, climatiseurs, perrons).
+            if (System.Environment.GetEnvironmentVariable("TAXI_FACADE") == "1")
+            {
+                var fy = t.position + Vector3.up * 1.7f;
+                foreach (var (name, side, ahead, dist) in new[] { ("facade_a", -1f, 6f, 3.5f), ("facade_b", -1f, 14f, 4f), ("facade_c", 1f, 10f, 3.5f) })
+                {
+                    cam.transform.position = fy + t.forward * ahead + t.right * (side * 2f);
+                    cam.transform.rotation = Quaternion.LookRotation(t.right * side * dist + t.forward * 0.6f + Vector3.up * 0.05f);
+                    yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_" + name + ".png"));
+                }
+            }
             // TAXI_VITRINE=1 : prise du trafic de près (minibus, taxi, berline, mototaxi alignés devant le taxi), à la volée.
             if (System.Environment.GetEnvironmentVariable("TAXI_VITRINE") == "1")
             {

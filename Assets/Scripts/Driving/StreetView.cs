@@ -116,6 +116,7 @@ namespace TaxiKmer.Driving
             _cum = WorldGeometry.CumulativeLengths(_xz);
             _block = new MaterialPropertyBlock();
             _camera = Camera.main;
+            HorizonView.Create(transform, _camera);
 
             var stops = Load("Data/stops_messassi_etoudi", new StopsConfig());
             _stopList = stops.stops ?? new Stop[0];

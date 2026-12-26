@@ -176,6 +176,29 @@ namespace TaxiKmer.Core.World
             Lean(set[f.Variant % 3 == 0 ? CitySlot.RoofRust : CitySlot.RoofTin], f, f.Width + 0.3f, depth + 0.6f, height + 0.25f, height - 0.05f);
         }
 
+        /// <summary>Arrière et flancs d'un kiosque : tôle clouée, porte de service, fenêtre grillagée, caisses contre le mur.</summary>
+        private static void KioskBack(MeshSet set, FrontageItem f, float depth)
+        {
+            var (rx, rz) = ViewerRight(f);
+            var tin = set[CitySlot.RoofTin];
+            float bx = f.X + rx * f.Width / 2f - f.NormalX * depth, bz = f.Z + rz * f.Width / 2f - f.NormalZ * depth;
+            float dx = -rx, dz = -rz, nx = -f.NormalX, nz = -f.NormalZ;
+            FacadeDetails.Slab(tin, bx, bz, dx, dz, 0.15f, f.Width - 0.3f, 0.3f, 2.2f, nx, nz, 0.05f);
+            FacadeDetails.Slab(set[CitySlot.Lamp], bx, bz, dx, dz, 0.35f, 0.85f, 0.05f, 1.95f, nx, nz, 0.08f);
+            FacadeDetails.Slab(set[CitySlot.RoofConcrete], bx, bz, dx, dz, 0.25f, 1.05f, 0f, 0.12f, nx, nz, 0.5f, 0f, true);
+            FacadeDetails.Grille(set, bx, bz, dx, dz, f.Width - 1.2f, 0.7f, 1.2f, 1.9f, nx, nz);
+            FacadeDetails.Slab(set.Get(PropBuilder.Stall), bx, bz, dx, dz, f.Width - 1.1f, 0.9f, 0f, 0.5f, nx, nz, 0.5f, 0.1f, true);
+            FacadeDetails.Slab(set.Get(PropBuilder.Stall), bx, bz, dx, dz, f.Width - 0.9f, 0.7f, 0.5f, 0.9f, nx, nz, 0.45f, 0.15f, true);
+            FacadeDetails.FootShadow(set, bx, bz, dx, dz, f.Width, nx, nz);
+            foreach (var sgn in new[] { -1f, 1f })
+            {
+                float sx = f.X + rx * sgn * f.Width / 2f, sz = f.Z + rz * sgn * f.Width / 2f;
+                FacadeDetails.Slab(tin, sx, sz, -f.NormalX, -f.NormalZ, 0.15f, depth - 0.3f, 0.3f, 2.15f, rx * sgn, rz * sgn, 0.08f);
+                FacadeDetails.Slab(set[CitySlot.Lamp], sx, sz, -f.NormalX, -f.NormalZ, 0.5f, 0.12f, 0.3f, 2.15f, rx * sgn, rz * sgn, 0.12f);
+                FacadeDetails.Slab(set[CitySlot.Lamp], sx, sz, -f.NormalX, -f.NormalZ, depth - 0.6f, 0.12f, 0.3f, 2.15f, rx * sgn, rz * sgn, 0.12f);
+            }
+        }
+
         private static void Kiosk(MeshSet set, FrontageItem f)
         {
             const float depth = 2.4f, height = 2.5f;
@@ -188,6 +211,7 @@ namespace TaxiKmer.Core.World
             FacadeBuilder.AtlasQuad(set[CitySlot.Signs], ax, az, rx, rz, 0.1f, f.Width - 0.2f, 1.98f, 2.45f, f.NormalX, f.NormalZ, f.Variant, 2, 8);
             // Toit en tôle, un pan qui penche vers l'arrière et déborde devant.
             Lean(set[f.Variant % 3 == 0 ? CitySlot.RoofRust : CitySlot.RoofTin], f, f.Width + 0.3f, depth + 0.6f, height + 0.25f, height - 0.05f);
+            KioskBack(set, f, depth);
         }
 
         private static void Container(MeshSet set, FrontageItem f)
