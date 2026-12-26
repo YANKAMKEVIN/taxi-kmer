@@ -252,6 +252,47 @@ namespace TaxiKmer.PlayModeTests
             PlayerPrefs.DeleteKey(QualityView.PrefKey);
         }
 
+        /// <summary>Un seul objet affiché par véhicule, pour chaque type (voiture, taxi, minibus, mototaxi), de façon déterministe.</summary>
+        [UnityTest]
+        public IEnumerator Monde_EachVehicleKind_ShowsExactlyOneObjectPerVehicle()
+        {
+            SceneManager.LoadScene("Monde");
+            yield return null;
+            yield return new WaitForSeconds(2f);
+            var view = Object.FindFirstObjectByType<StreetView>();
+            var sim = view.City.Traffic;
+            var cfg = (TaxiKmer.Core.Traffic.TrafficConfig)typeof(TaxiKmer.Core.Traffic.TrafficSim)
+                .GetField("_config", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(sim);
+            cfg.minSpawnGapMeters = 2f;
+            var expected = new System.Collections.Generic.Dictionary<TaxiKmer.Core.Traffic.VehicleKind, string>
+            {
+                { TaxiKmer.Core.Traffic.VehicleKind.Car, "Voiture" }, { TaxiKmer.Core.Traffic.VehicleKind.Taxi, "Taxi concurrent" },
+                { TaxiKmer.Core.Traffic.VehicleKind.Minibus, "Minibus" }, { TaxiKmer.Core.Traffic.VehicleKind.Moto, "Mototaxi" },
+            };
+            var spawned = new System.Collections.Generic.List<(TaxiKmer.Core.Traffic.TrafficVehicle v, string name)>();
+            var along = 300f;
+            foreach (var kv in expected)
+                for (var n = 0; n < 2; n++) // deux de chaque : la réutilisation d'objets entre véhicules est aussi couverte
+                {
+                    TaxiKmer.Core.Traffic.TrafficVehicle v = null;
+                    for (var tries = 0; v == null && tries < 40; tries++) v = sim.TrySpawn(1, along += 12f, kv.Key);
+                    Assert.IsNotNull(v, $"Apparition impossible : {kv.Key}");
+                    spawned.Add((v, kv.Value));
+                }
+            Time.timeScale = 0f; // la simulation ne bouge plus : on compte ce qui est affiché
+            yield return null;
+            yield return null;
+            Time.timeScale = 1f;
+            var markers = Object.FindObjectsByType<TrafficVehicleMarker>(FindObjectsSortMode.None).Where(m => m.gameObject.activeInHierarchy).ToList();
+            foreach (var (v, name) in spawned)
+            {
+                var mine = markers.Where(m => m.Id == v.Id).ToList();
+                Assert.AreEqual(1, mine.Count, $"{v.Kind} #{v.Id} : un seul objet affiché");
+                Assert.AreEqual(name, mine[0].gameObject.name, $"{v.Kind} #{v.Id} : le bon modèle");
+            }
+            Assert.AreEqual(sim.Vehicles.Count, markers.Count, "Autant d'objets affichés que de véhicules simulés (tous types)");
+        }
+
         [UnityTest]
         public IEnumerator Monde_CityIsAlive_TrafficAndPedestriansShown()
         {
@@ -264,7 +305,7 @@ namespace TaxiKmer.PlayModeTests
             Assert.Greater(traffic.Count, 4, "Du trafic autour du taxi au départ (6 h)");
             Assert.Greater(view.City.Pedestrians.People.Count, 0, "Des piétons");
             var shown = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
-                .Count(t => t.gameObject.activeInHierarchy && (t.name == "Voiture" || t.name == "Taxi concurrent" || t.name == "Mototaxi"));
+                .Count(t => t.gameObject.activeInHierarchy && (t.name == "Voiture" || t.name == "Taxi concurrent" || t.name == "Mototaxi" || t.name == "Minibus"));
             // L'affichage suit en LateUpdate : à 2 apparitions près (celles de l'image en cours).
             Assert.That(shown, Is.InRange(traffic.Count - 2, traffic.Count + 2), "Un objet affiché par véhicule");
 
