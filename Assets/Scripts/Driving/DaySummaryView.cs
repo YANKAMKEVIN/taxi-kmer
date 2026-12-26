@@ -181,20 +181,20 @@ namespace TaxiKmer.Driving
         {
             float h = Screen.height;
             var w = Mathf.Min(h * 1.5f, Screen.width * 0.94f);
-            var ph = h * 0.86f;
+            var ph = h * 0.92f;
             _panel.sizeDelta = new Vector2(w, ph);
             var pad = h * 0.05f;
 
-            Place(_title, pad, h * 0.04f, w - 2 * pad, h * 0.09f, h * 0.065f);
+            Place(_title, pad, h * 0.035f, w - 2 * pad, h * 0.09f, h * 0.06f);
             // Lignes dans une bande fixe (0,15 à 0,39 de la hauteur d'écran) : avec des dépenses imprévues,
             // elles se resserrent et le texte rapetisse pour garder la place du total, du tampon et de la note.
-            var step = Mathf.Min(0.075f, 0.24f / Mathf.Max(1, _labels.Length));
-            var lineFont = Mathf.Min(0.05f, step * 0.68f);
+            var step = Mathf.Min(0.085f, 0.26f / Mathf.Max(1, _labels.Length));
+            var lineFont = Mathf.Min(0.05f, Mathf.Max(0.032f, step * 0.62f));
             for (var i = 0; i < _labels.Length; i++)
             {
                 // La ligne tombe d'un écart de ligne en apparaissant ; son montant défile ensuite.
                 var drop = _reveal.LineDrop(i);
-                var y = h * (0.15f + step * i) - (1f - drop) * h * Mathf.Min(0.06f, step);
+                var y = h * (0.14f + step * i) - (1f - drop) * h * Mathf.Min(0.06f, step);
                 Place(_labels[i], pad, y, w * 0.62f, h * step, h * lineFont);
                 Place(_amounts[i], w * 0.55f, y, w * 0.45f - pad, h * step, h * lineFont);
                 var alpha = new Color(1f, 1f, 1f, drop);
@@ -204,7 +204,7 @@ namespace TaxiKmer.Driving
 
             // Total : l'épargne reportée au jour suivant et sa variation du jour, qui défilent.
             var totalDrop = _reveal.TotalDrop;
-            Place(_total, pad, h * 0.4f - (1f - totalDrop) * h * 0.06f, w - 2 * pad, h * 0.09f, h * 0.07f);
+            Place(_total, pad, h * 0.405f - (1f - totalDrop) * h * 0.06f, w - 2 * pad, h * 0.1f, h * 0.075f);
             var after = _closure.SavingsAfter;
             var change = after - _closure.SavingsBefore;
             var shownAfter = SummaryReveal.Partial(Mathf.Abs(after), _reveal.TotalCount);
@@ -221,20 +221,20 @@ namespace TaxiKmer.Driving
             sr.anchorMin = sr.anchorMax = new Vector2(0.5f, 1f);
             sr.pivot = new Vector2(0.5f, 0.5f);
             _stampText.fontSize = Mathf.RoundToInt(h * 0.055f);
-            sr.sizeDelta = new Vector2(_stampText.preferredWidth + h * 0.08f, h * 0.1f);
-            sr.anchoredPosition = new Vector2(0f, -h * 0.52f); // au-dessus de la note (le tampon la mordait : vu le 27/11)
+            sr.sizeDelta = new Vector2(_stampText.preferredWidth + h * 0.08f, h * 0.085f);
+            sr.anchoredPosition = new Vector2(0f, -h * 0.565f); // au-dessus de la note (le tampon la mordait : vu le 27/11)
             sr.localRotation = Quaternion.Euler(0f, 0f, 4f);
             sr.localScale = Vector3.one * Mathf.Max(stampScale, 0.01f);
 
             // Note (propriétaire, garde à vue, passagers partis sans payer) : jusqu'à trois lignes dans 0,09 d'écran.
             var noteLines = _note.text.Split('\n').Length;
-            Place(_note, pad, h * 0.6f, w - 2 * pad, h * 0.08f, h * Mathf.Min(0.03f, 0.066f / noteLines)); // au-dessus du bouton
+            Place(_note, pad, h * 0.63f, w - 2 * pad, h * 0.115f, h * Mathf.Clamp(0.105f / (noteLines * 1.2f), 0.03f, 0.036f)); // au-dessus du bouton
             _note.enabled = _reveal.NoteVisible;
 
             _button.anchorMin = _button.anchorMax = new Vector2(0.5f, 0f);
             _button.pivot = new Vector2(0.5f, 0f);
-            _button.sizeDelta = new Vector2(h * 0.6f, h * 0.13f);
-            _button.anchoredPosition = new Vector2(0f, h * 0.03f);
+            _button.sizeDelta = new Vector2(h * 0.7f, h * 0.12f);
+            _button.anchoredPosition = new Vector2(0f, h * 0.025f);
             _buttonLabel.fontSize = Mathf.RoundToInt(h * 0.055f);
             var ready = _reveal.Done;
             _buttonImage.color = ready ? ButtonColor : new Color(ButtonColor.r, ButtonColor.g, ButtonColor.b, 0.35f);
