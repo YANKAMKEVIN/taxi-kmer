@@ -24,6 +24,10 @@ namespace TaxiKmer.Core.World
         Facades = 26,
         /// <summary>Dalles du trottoir le long de l'itinéraire (<see cref="Sidewalk"/>).</summary>
         Sidewalk = 27,
+        /// <summary>Goudron sombre : caniveaux et pièces de réfection (<see cref="RoadWear"/>).</summary>
+        Patch = 28,
+        /// <summary>Nids-de-poule, presque noirs.</summary>
+        Pothole = 29,
     }
 
     /// <summary>Réglages de l'habillage des bâtiments (city_style.json), valeurs par défaut de Claude à valider sur captures.</summary>

@@ -16,6 +16,8 @@ namespace TaxiKmer.World
             "Pole", "Wire", "Trunk", "Foliage", "Stall", "Umbrella0", "Umbrella1", "Umbrella2", "Goods",
             // Façades photo (26), trottoir (27).
             "Facades", "Sidewalk",
+            // Usure de la chaussée (28, 29).
+            "Patch", "Pothole",
         };
 
         public static Material Slot(int slot, Material fallback)
