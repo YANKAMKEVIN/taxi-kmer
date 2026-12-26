@@ -32,6 +32,7 @@ namespace TaxiKmer.Rendering
         private Material _sky;
         private string _qualityName = "";
         private float _nextReflection;
+        private CloudLayer _clouds;
 
         /// <summary>Chaque scène qui a un « Soleil » reçoit la lumière du jour (Monde, et le jour suivant qui la recharge).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -75,12 +76,14 @@ namespace TaxiKmer.Rendering
                 RenderSettings.skybox = _sky;
             }
             BuildVolume();
+            _clouds = CloudLayer.Create(transform.parent);
         }
 
         private void OnDestroy()
         {
             if (_volume != null && _volume.profile != null) Destroy(_volume.profile);
             if (_sky != null) Destroy(_sky);
+            if (_clouds != null) Destroy(_clouds.gameObject);
         }
 
         private void BuildVolume()
@@ -146,6 +149,8 @@ namespace TaxiKmer.Rendering
             _qualityName = quality;
             var low = quality == "Bas";
             _volume.enabled = !low;
+            Shader.SetGlobalFloat("_TaxiWind", low ? 0f : 1f); // vent des feuillages (shader TaxiKmer/Foliage)
+            if (_clouds != null) _clouds.gameObject.SetActive(!low);
             _bloom.active = quality == "Haut";
             foreach (var cam in Camera.allCameras)
             {

@@ -49,6 +49,22 @@ namespace TaxiKmer.Core.World
             m.AddTriangle(ia, ic, id, facing);
         }
 
+        /// <summary>Bas de mur sali de terre rouge : bandeau à fondu (opaque au pied, transparent à 1,4 m) devant le mur.</summary>
+        public static void Grime(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz, float offset)
+        {
+            var m = set[CitySlot.Grime];
+            float x0 = ax + nx * offset, z0 = az + nz * offset, x1 = ax + dx * len + nx * offset, z1 = az + dz * len + nz * offset;
+            Quad(m, new Vec3(x0, 0f, z0), new Vec3(x1, 0f, z1), new Vec3(x1, 1.4f, z1), new Vec3(x0, 1.4f, z0), 0f, 1f, 1f, 0f, new Vec3(nx, 0, nz));
+        }
+
+        /// <summary>Chaînage d'angle : deux pilastres de béton aux bouts du mur, qui cassent l'arête vive du bâtiment.</summary>
+        public static void Quoins(MeshSet set, float ax, float az, float dx, float dz, float len, float top, float nx, float nz)
+        {
+            var m = set[CitySlot.RoofConcrete];
+            Slab(m, ax, az, dx, dz, 0f, 0.32f, 0f, top, nx, nz, 0.08f);
+            Slab(m, ax, az, dx, dz, len - 0.32f, 0.32f, 0f, top, nx, nz, 0.08f);
+        }
+
         /// <summary>Soubassement : bande de béton qui déborde en pied de mur.</summary>
         public static void Plinth(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz) =>
             Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, 0f, len, 0f, 0.5f, nx, nz, 0.07f);
@@ -70,7 +86,7 @@ namespace TaxiKmer.Core.World
         public static void Balcony(MeshSet set, float ax, float az, float dx, float dz, float center, float width, float y,
             float nx, float nz)
         {
-            const float depth = 0.95f;
+            const float depth = 1.25f;
             var from = center - width / 2f;
             Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, from, width, y - 0.16f, y, nx, nz, depth, 0f, true);
             var rail = set[CitySlot.Lamp];
@@ -84,8 +100,8 @@ namespace TaxiKmer.Core.World
             float nx, float nz)
         {
             var m = set.Get(PropBuilder.Umbrella0 + ((colour % 3) + 3) % 3);
-            const float depth = 1.15f;
-            const float drop = 0.35f;
+            const float depth = 1.7f;
+            const float drop = 0.55f;
             float x0 = ax + dx * from, z0 = az + dz * from, x1 = ax + dx * (from + width), z1 = az + dz * (from + width);
             var top0 = new Vec3(x0, yTop, z0);
             var top1 = new Vec3(x1, yTop, z1);

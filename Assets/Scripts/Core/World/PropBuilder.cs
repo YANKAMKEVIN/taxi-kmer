@@ -18,8 +18,8 @@ namespace TaxiKmer.Core.World
             switch (p.Kind)
             {
                 case PropKind.Pole: PoleWithWires(set, p, c); break;
-                case PropKind.Mango: Mango(set, p); break;
-                case PropKind.Palm: Palm(set, p); break;
+                case PropKind.Mango: FoliageBuilder.Mango(set, p); break;
+                case PropKind.Palm: FoliageBuilder.Palm(set, p); break;
                 case PropKind.Stall: StallWithUmbrella(set, p); break;
             }
         }

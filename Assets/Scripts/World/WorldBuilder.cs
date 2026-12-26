@@ -243,6 +243,16 @@ namespace TaxiKmer.World
             Sidewalk.Build((x, z) => GetSet(sidewalks, Cell(x, z)), fConfig, data.route?.xz, edges, NearJunction);
             RoadWear.Build((x, z) => GetSet(sidewalks, Cell(x, z)), data.route?.xz, edges, NearJunction, 9127);
             var front = new Dictionary<Vector2Int, MeshSet>();
+            bool Occupied(float x, float z, float r)
+            {
+                if (Blocked(x, z, r)) return true;
+                foreach (var f in frontage)
+                    if ((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z) < (f.Width / 2f + r) * (f.Width / 2f + r)) return true;
+                return false;
+            }
+            // Végétation, taches de sol, traces, flaques, cailloux (niveau Bas : moins dense via quality.json plus tard).
+            GroundDressing.Build((x, z) => GetSet(props, Cell(x, z)), (x, z) => GetSet(sidewalks, Cell(x, z)), data.route?.xz, edges,
+                NearJunction, Occupied, new GroundDressing.Options { SidewalkWidth = fConfig.sidewalkWidth }, 5531);
             var cityStyle = LoadStyle(); // atlas des façades photo
             foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);
             Emit(transform, "Front de rue", front, true); // murs et kiosques solides : on ne roule pas au travers

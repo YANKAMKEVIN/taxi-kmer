@@ -35,6 +35,13 @@ namespace TaxiKmer.PlayModeTests
             var taxi = Object.FindFirstObjectByType<TaxiCar>();
             var cam = Camera.main;
             Shoot(cam, Path.Combine(dir, tag + "_conduite.png"));
+            var chase0 = cam.GetComponent<ChaseCamera>();
+            if (chase0 != null) chase0.enabled = false;
+            cam.transform.rotation = Quaternion.Euler(-28f, cam.transform.eulerAngles.y, 0f);
+            yield return null;
+            var nuages = GameObject.Find("Nuages");
+            Debug.Log("[Vues] nuages=" + (nuages != null) + (nuages != null ? " actif=" + nuages.activeInHierarchy + " pos=" + nuages.transform.position + " echelle=" + nuages.transform.localScale + " visible=" + nuages.GetComponent<MeshRenderer>().isVisible + " far=" + cam.farClipPlane + " qualite=" + UnityEngine.QualitySettings.names[UnityEngine.QualitySettings.GetQualityLevel()] : ""));
+            Shoot(cam, Path.Combine(dir, tag + "_ciel.png")); // vérification des nuages : caméra relevée
             // 3/4 avant gauche, à hauteur d'yeux, le taxi seul au premier plan.
             var chase = cam.GetComponent<ChaseCamera>();
             if (chase != null) chase.enabled = false;
@@ -47,6 +54,29 @@ namespace TaxiKmer.PlayModeTests
             cam.transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.7f - cam.transform.position);
             yield return null;
             Shoot(cam, Path.Combine(dir, tag + "_arriere_droit.png"));
+            // TAXI_ROUTE_M : une prise de plus en roulant, sur la route à cette distance (m) du départ, caméra de poursuite.
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("TAXI_ROUTE_M"), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var along))
+            {
+                var street = Object.FindFirstObjectByType<StreetView>();
+                var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var xz = (float[])typeof(StreetView).GetField("_xz", flags).GetValue(street);
+                var cum = (float[])typeof(StreetView).GetField("_cum", flags).GetValue(street);
+                TaxiKmer.Core.World.WorldGeometry.SampleAlong(xz, cum, along, out var px, out var pz, out var dx, out var dz);
+                // Une file à droite de l'axe, cap le long de la route.
+                var rb = taxi.GetComponent<Rigidbody>();
+                var pos = new Vector3(px + dz * 1.8f, 0.6f, pz - dx * 1.8f);
+                rb.position = pos;
+                rb.rotation = Quaternion.LookRotation(new Vector3(dx, 0f, dz));
+                rb.linearVelocity = new Vector3(dx, 0f, dz) * 8f;
+                if (chase != null) chase.enabled = true;
+                yield return new WaitForSeconds(2.5f);
+                cam.transform.position = taxi.transform.position - taxi.transform.forward * 7f + taxi.transform.right * 1.2f + Vector3.up * 2.6f;
+                cam.transform.rotation = Quaternion.LookRotation(taxi.transform.position + taxi.transform.forward * 12f + Vector3.up * 0.5f - cam.transform.position);
+                if (chase != null) chase.enabled = false;
+                yield return null;
+                Shoot(cam, Path.Combine(dir, tag + "_route.png"));
+            }
             SaveService.DirectoryForTests = null;
             StreetView.TitleDone = false;
             Assert.IsTrue(File.Exists(Path.Combine(dir, tag + "_conduite.png")));

@@ -28,6 +28,20 @@ namespace TaxiKmer.Core.World
         Patch = 28,
         /// <summary>Nids-de-poule, presque noirs.</summary>
         Pothole = 29,
+        // 30 à 40 : lot « visible 3 bis » — cartes de feuillage (découpe alpha, vent) et décalques à fondu (sans ombre propre).
+        LeafCard = 30,
+        FrondCard = 31,
+        BananaCard = 32,
+        GrassCard = 33,
+        /// <summary>Bas de mur sali de terre rouge.</summary>
+        Grime = 34,
+        /// <summary>Ombre de contact (sous les voitures, les personnes, les troncs).</summary>
+        Shadow = 35,
+        BlotchDark = 36,
+        BlotchLight = 37,
+        BlotchGreen = 38,
+        Tyres = 39,
+        Puddle = 40,
     }
 
     /// <summary>Réglages de l'habillage des bâtiments (city_style.json), valeurs par défaut de Claude à valider sur captures.</summary>

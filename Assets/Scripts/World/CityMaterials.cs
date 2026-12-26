@@ -18,6 +18,8 @@ namespace TaxiKmer.World
             "Facades", "Sidewalk",
             // Usure de la chaussée (28, 29).
             "Patch", "Pothole",
+            // Lot visible 3 bis (30 à 40).
+            "LeafCard", "FrondCard", "BananaCard", "GrassCard", "Grime", "Shadow", "BlotchDark", "BlotchLight", "BlotchGreen", "Tyres", "Puddle",
         };
 
         public static Material Slot(int slot, Material fallback)

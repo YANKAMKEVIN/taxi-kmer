@@ -255,6 +255,7 @@ namespace TaxiKmer.Driving
             // Taxis de Yaoundé (photos de référence) : pas d'enseigne sur le toit, mais baguette sombre et pastille numérotée.
             Decorate(root.transform, VehicleModels.Available ? 4.5f : 4.3f, 1.74f, kind == VehicleKind.Taxi, _decorated++);
             AddKinematicBox(root, new Vector3(0f, 0.75f, 0f), new Vector3(1.74f, 1.3f, 4.3f));
+            GroundShadow.Add(root.transform, 1.15f, 2.75f);
             return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels };
         }
 
@@ -263,6 +264,7 @@ namespace TaxiKmer.Driving
         {
             var root = new GameObject("Mototaxi");
             root.transform.SetParent(transform, false);
+            GroundShadow.Add(root.transform, 0.6f, 1.2f);
             Part(root.transform, PrimitiveType.Cube, new Vector3(0f, 0.55f, 0f), new Vector3(0.32f, 0.45f, 1.7f), new Color(0.15f, 0.15f, 0.17f));
             foreach (var z in new[] { -0.65f, 0.65f })
             {
@@ -377,6 +379,7 @@ namespace TaxiKmer.Driving
             contact.radius = 0.3f;
             contact.height = 1.8f;
             var person = PeopleMeshes.Build(root.transform, "Silhouette");
+            GroundShadow.Add(root.transform, 0.55f, 0.55f);
             return new Body { Root = root, Person = person };
         }
 
