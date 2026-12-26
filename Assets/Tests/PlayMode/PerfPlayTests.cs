@@ -1,0 +1,112 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using NUnit.Framework;
+using TaxiKmer.Driving;
+using Unity.Profiling;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace TaxiKmer.PlayModeTests
+{
+    /// <summary>
+    /// Coût de la scène sur le Mac, par niveau de qualité (<c>-testFilter Perf</c>, à la main, jamais par la CI) : 60 s de pilote
+    /// automatique avec trafic, après 8 s de chauffe ; temps d'image moyen et au 95e centile, appels de dessin, triangles, passes de
+    /// matériau, particules vivantes, et les plus gros groupes de triangles de la scène. Variables : TAXI_PLUIE=1 (pluie forcée),
+    /// TAXI_TAG (nom du rapport). Ce N'EST PAS une mesure de téléphone : le Mac et son GPU sont bien plus rapides ; seule la comparaison
+    /// entre niveaux et entre versions compte. Rapport : Logs/mesure/perf_&lt;tag&gt;.txt.
+    /// </summary>
+    public class PerfPlayTests
+    {
+        [UnityTearDown]
+        public IEnumerator Unload()
+        {
+            var empty = SceneManager.CreateScene("Vide " + System.Guid.NewGuid());
+            SceneManager.SetActiveScene(empty);
+            var monde = SceneManager.GetSceneByName("Monde");
+            if (monde.isLoaded) yield return SceneManager.UnloadSceneAsync(monde);
+            StreetView.TitleDone = false;
+            SaveService.DirectoryForTests = null;
+            SetRain(false);
+        }
+
+        private static void SetRain(bool on)
+        {
+            var t = typeof(StreetView).Assembly.GetType("TaxiKmer.Driving.RainView");
+            var f = t?.GetField("Forced", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            f?.SetValue(null, on);
+        }
+
+        [UnityTest, Explicit("Mesure à la demande"), Timeout(1500000), Category("Perf")]
+        public IEnumerator Cout_ParNiveauDeQualite()
+        {
+            var tag = System.Environment.GetEnvironmentVariable("TAXI_TAG") ?? "perf";
+            var rain = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1";
+            var sb = new StringBuilder();
+            sb.AppendLine($"# {tag} ; pluie={rain} ; Mac, pas téléphone");
+            foreach (var level in new[] { "Bas", "Moyen", "Haut" })
+            {
+                var index = System.Array.IndexOf(QualitySettings.names, level);
+                Assert.GreaterOrEqual(index, 0, "niveau " + level);
+                QualitySettings.SetQualityLevel(index, true);
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-perf-" + System.Guid.NewGuid());
+                StreetView.TitleDone = true;
+                SetRain(rain);
+                SceneManager.LoadScene("Monde");
+                yield return null;
+                yield return new WaitForSeconds(1f);
+                var view = Object.FindFirstObjectByType<StreetView>();
+                view.gameObject.AddComponent<Autopilot>();
+                yield return new WaitForSeconds(8f);
+                using var draw = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+                using var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+                using var setPass = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+                var dt = new List<float>(); var d = new List<long>(); var tr = new List<long>(); var sp = new List<long>(); var parts = new List<int>();
+                var t0 = Time.realtimeSinceStartup;
+                var systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
+                var nextSystems = t0 + 5f;
+                while (Time.realtimeSinceStartup - t0 < 60f)
+                {
+                    yield return null;
+                    dt.Add(Time.unscaledDeltaTime * 1000f);
+                    d.Add(draw.LastValue); tr.Add(tris.LastValue); sp.Add(setPass.LastValue);
+                    if (Time.realtimeSinceStartup > nextSystems) { systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None); nextSystems += 5f; }
+                    var n = 0; foreach (var s in systems) if (s != null) n += s.particleCount;
+                    parts.Add(n);
+                }
+                dt.Sort();
+                double Mean(IEnumerable<long> v) => v.Count() == 0 ? 0 : v.Average();
+                sb.AppendLine($"[{level}] images={dt.Count} ms_moy={dt.Average():0.00} ms_p95={dt[(int)(dt.Count * 0.95)]:0.00} " +
+                    $"draw_moy={Mean(d):0} tris_moy={Mean(tr):0} setpass_moy={Mean(sp):0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
+                // Plus gros groupes de triangles de la scène (géométrie active, à l'instant de la mesure).
+                var groups = new Dictionary<string, long>();
+                long total = 0;
+                foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                {
+                    if (!mr.enabled || !mr.gameObject.activeInHierarchy) continue;
+                    var mf = mr.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    long n = 0; for (var i = 0; i < mf.sharedMesh.subMeshCount; i++) n += mf.sharedMesh.GetIndexCount(i) / 3;
+                    var name = new string(mr.gameObject.name.Where(c => !char.IsDigit(c)).ToArray()).Trim();
+                    groups[name] = groups.TryGetValue(name, out var g) ? g + n : n; total += n;
+                }
+                sb.AppendLine($"[{level}] triangles_scene={total} ; " + string.Join(" ; ", groups.OrderByDescending(kv => kv.Value).Take(10).Select(kv => $"{kv.Key}={kv.Value}")));
+                var vide = SceneManager.CreateScene("Vide " + System.Guid.NewGuid());
+                SceneManager.SetActiveScene(vide);
+                var monde = SceneManager.GetSceneByName("Monde");
+                if (monde.isLoaded) yield return SceneManager.UnloadSceneAsync(monde);
+                StreetView.TitleDone = false;
+            }
+            var outDir = Path.Combine(Application.dataPath, "..", "Logs", "mesure");
+            Directory.CreateDirectory(outDir);
+            File.WriteAllText(Path.Combine(outDir, "perf_" + tag + ".txt"), sb.ToString());
+            Assert.Pass();
+        }
+    }
+}

@@ -25,6 +25,8 @@ namespace TaxiKmer.PlayModeTests
             StreetView.TitleDone = true;
             RainView.Forced = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1";
             PlayerPrefs.DeleteKey(ChaseCamera.PrefKey); // vue extérieure
+            var wanted = System.Environment.GetEnvironmentVariable("TAXI_QUALITE"); // Bas, Moyen ou Haut
+            if (!string.IsNullOrEmpty(wanted)) { var qi = System.Array.IndexOf(QualitySettings.names, wanted); if (qi >= 0) QualitySettings.SetQualityLevel(qi, true); }
             SceneManager.LoadScene("Monde");
             yield return null;
             yield return new WaitForSeconds(6f);
