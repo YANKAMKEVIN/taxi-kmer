@@ -365,7 +365,7 @@ namespace TaxiKmer.Driving
             // La radio se tait en pause et au bilan ; elle baisse quand un passager parle (jalon 5).
             _radio?.Update(dt, !Street.DayFinished && !_menu.Frozen && _summaryView == null, _talk != null && _talk.Speaking);
             _ambience?.Update(dt, Street, state.Along, taxi.transform.position, City.Traffic.Vehicles, Today.Market,
-                _talk != null && _talk.Speaking, !_menu.Frozen && _summaryView == null);
+                _talk != null && _talk.Speaking, !_menu.Frozen && _summaryView == null, _road != null && _road.Raining);
             AllocProbe.Mark("radio, ambiance");
             var action = Street.AvailableAction(state);
             if (controls.ActionTriggered && action.Kind != StreetActionKind.None) OnAction(state);

@@ -47,16 +47,16 @@ namespace TaxiKmer.Driving
             var cmd = _taxi.Command;
             var max = _taxi.Config != null ? _taxi.Config.pedals.maxForwardKmh : 80f;
             _engine.pitch = SoundSynth.EnginePitch(_taxi.SpeedKmh, max);
-            _engine.volume = Muted ? 0f : engineVolume * SoundSynth.EngineVolume(cmd.Throttle);
+            _engine.volume = Muted ? 0f : engineVolume * SoundSettings.Volume(SoundFamily.Engine) * SoundSynth.EngineVolume(cmd.Throttle);
 
             var braking = SoundSynth.HardBraking(_taxi.SpeedKmh, cmd.Brake);
-            if (braking && !_wasBraking && !Muted) _effects.PlayOneShot(_squeal, effectsVolume * 0.7f);
+            if (braking && !_wasBraking && !Muted) _effects.PlayOneShot(_squeal, effectsVolume * 0.7f * SoundSettings.Volume(SoundFamily.Effects));
             _wasBraking = braking;
         }
 
-        public void PlayDoor() => _effects.PlayOneShot(_door, effectsVolume);
+        public void PlayDoor() => _effects.PlayOneShot(_door, effectsVolume * SoundSettings.Volume(SoundFamily.Effects));
 
-        public void PlayCoins() => _effects.PlayOneShot(_coins, effectsVolume);
+        public void PlayCoins() => _effects.PlayOneShot(_coins, effectsVolume * SoundSettings.Volume(SoundFamily.Effects));
 
         private static AudioClip Clip(string name, float[] data)
         {

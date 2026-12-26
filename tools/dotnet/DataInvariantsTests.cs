@@ -64,6 +64,7 @@ namespace TaxiKmer.Core.DotnetTests
             ["taxi_market.json"] = typeof(TaxiMarketConfig),
             ["radio.json"] = typeof(TaxiKmer.Core.Radio.RadioConfig),
             ["ambience.json"] = typeof(TaxiKmer.Core.Ux.AmbienceConfig),
+            ["sound.json"] = typeof(TaxiKmer.Core.Ux.SoundConfig),
             ["daylight.json"] = typeof(TaxiKmer.Core.World.DayLightConfig),
             ["city_style.json"] = typeof(TaxiKmer.Core.World.CityStyleConfig),
             ["roadside.json"] = typeof(TaxiKmer.Core.World.RoadsideConfig),
@@ -487,6 +488,19 @@ namespace TaxiKmer.Core.DotnetTests
 
         /// <summary>Valeurs d'une course vers ce lieu, comme les passe le jeu (TalkView.RideValues).</summary>
         private static Dictionary<string, string> RideValues(Stop stop) => TaxiKmer.Core.Talk.TalkValues.ForRide(stop, stop.id, 600);
+
+        [Test]
+        public void Sound_VolumesPerFamily_AreInRange_AndMatchDefaults()
+        {
+            var c = Load<TaxiKmer.Core.Ux.SoundConfig>("sound.json");
+            var d = new TaxiKmer.Core.Ux.SoundConfig();
+            foreach (TaxiKmer.Core.Ux.SoundFamily f in System.Enum.GetValues(typeof(TaxiKmer.Core.Ux.SoundFamily)))
+            {
+                Assert.GreaterOrEqual(c.Volume(f), 0f, f.ToString());
+                Assert.LessOrEqual(c.Volume(f), TaxiKmer.Core.Ux.SoundConfig.MaxVolume, f.ToString());
+                Assert.AreEqual(d.Volume(f), c.Volume(f), 1e-6f, f + " : valeur du fichier = valeur par défaut");
+            }
+        }
 
         [Test]
         public void Ambience_MatchesDefaults_MarketStopsExist()

@@ -15,19 +15,7 @@ namespace TaxiKmer.Core.Ux
         /// Ronflement de moteur bouclable d'une seconde : harmoniques entières de 40 Hz (la boucle se raccorde sans
         /// clic), avec des « explosions » marquées sur la fondamentale. La hauteur suit la vitesse via AudioSource.pitch.
         /// </summary>
-        public static float[] EngineLoop()
-        {
-            var data = new float[Rate];
-            for (var i = 0; i < data.Length; i++)
-            {
-                var t = i / (float)Rate;
-                double s = 0;
-                for (var k = 1; k <= 8; k++) s += Math.Sin(2 * Math.PI * 40 * k * t + k * 0.7) / (k * 0.9);
-                var pulse = 0.6 + 0.4 * Math.Max(0, Math.Sin(2 * Math.PI * 40 * t));
-                data[i] = (float)(0.32 * Math.Tanh(1.4 * s * pulse));
-            }
-            return data;
-        }
+        public static float[] EngineLoop() => RoadSounds.Engine();
 
         /// <summary>Crissement léger de pneus (0,6 s) : deux tons aigus qui vibrent, montée rapide, extinction douce.</summary>
         public static float[] BrakeSqueal()
@@ -108,7 +96,7 @@ namespace TaxiKmer.Core.Ux
         /// Rumeur de la ville bouclable (3 s) : bruit grave filtré qui ondule lentement (moteurs lointains, vent). Raccord
         /// en fondu enchaîné : la fin rejoint le début sans clic.
         /// </summary>
-        public static float[] StreetMurmur() => Loop(3f, 17, (t, noise, state) =>
+        public static float[] StreetMurmur() => LoopOf(3f, 17, (t, noise, state) =>
         {
             state[0] += 0.02 * (noise - state[0]);
             var swell = 0.75 + 0.25 * Math.Sin(2 * Math.PI * t / 3.0);
@@ -119,7 +107,7 @@ namespace TaxiKmer.Core.Ux
         /// Rumeur du marché bouclable (4 s) : bruit dans la bande de la voix, haché en syllabes par plusieurs « voix » qui
         /// ne parlent pas au même rythme, avec quelques appels plus hauts. Raccord sans clic.
         /// </summary>
-        public static float[] MarketChatter() => Loop(4f, 29, (t, noise, state) =>
+        public static float[] MarketChatter() => LoopOf(4f, 29, (t, noise, state) =>
         {
             state[0] += 0.35 * (noise - state[0]);   // passe-bas
             state[1] += 0.04 * (state[0] - state[1]); // retire le grave : bande de la voix
@@ -225,7 +213,7 @@ namespace TaxiKmer.Core.Ux
         }
 
         /// <summary>Son bouclable : <paramref name="sample"/>(t, bruit, état) sur la durée, plus un fondu enchaîné de 0,25 s fin → début.</summary>
-        private static float[] Loop(float seconds, uint seed, Func<double, double, double[], double> sample)
+        internal static float[] LoopOf(float seconds, uint seed, Func<double, double, double[], double> sample)
         {
             var n = (int)(Rate * seconds);
             var fade = Rate / 4;
@@ -261,6 +249,13 @@ namespace TaxiKmer.Core.Ux
         public static bool HardBraking(float speedKmh, float brake) => brake >= 0.8f && Math.Abs(speedKmh) >= 25f;
 
         /// <summary>Générateur congruentiel : bruit blanc reproductible entre -1 et 1.</summary>
+        internal struct Noise
+        {
+            private Lcg _l;
+            public Noise(uint seed) => _l = new Lcg(seed);
+            public double Next() => _l.Next();
+        }
+
         private struct Lcg
         {
             private uint _state;

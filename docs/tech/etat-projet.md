@@ -108,3 +108,9 @@
 **Questions ouvertes** : `vision.md` §9, `roadmap.md` (par jalon).
 
 **Mise à jour Kevin (2026-11-11)** : arrivée du jalon 1 déplacée d’Émana à Étoudi devant le palais ; recherche photo ciblée sur les repères du trajet. Lieux et tracé OSM étendus le jour même (tâche 1.2) ; distances mesurées sur la carte, ordre et dispensaire à relire par Kevin (`jalon-01.md`, « À relire par Kevin »).
+
+## Reportés
+
+- **Lot 7 (monde)** : toits « lego » sur la crête des collines (blocs sombres) ; fines bandes verticales dans le bleuté du fond ; texture d'arbres sur le mont Fébé (lisse aujourd'hui) ; variation de teinte de la terre à grande échelle (retirée après une dalle claire, à refaire avec un fondu) ; dos du kiosque à capturer (seul le flanc est vérifié) ; coulures sous les fenêtres à peine lisibles ; performances sur A17 non mesurées (collines 540 segments, balcons à barreaux).
+
+**Lot visible 8 (sons)** : tout est synthétisé par script (aucun téléchargement, aucune licence tierce) dans `Core/Ux/RoadSounds.cs` et `SoundSynth.cs` : moteur à harmoniques de 40 Hz avec souffle d'admission, klaxons de taxi (boucle), de moto, de camion et de minibus, marteaux de marché (boucle de 4 s), pluie sur la tôle (boucle de 4 s), tonnerre. L'ambiance tire des klaxons variés (voiture 55 %, moto 20 %, camion 13 %, minibus 12 %) et fait monter la pluie en fondu de 2 s quand `RoadView.Raining`, avec un tonnerre toutes les 25 à 75 s [D]. Volumes par famille (moteur, klaxons, ambiance, pluie, effets, voix) dans `Resources/Data/sound.json` (0 à 2), lus par `SoundSettings`. `SoundCatalog` liste les 20 sons ; `SoundCatalogTests` vérifie pour chacun existence, durée, niveau moyen, absence de saturation, raccord de boucle, extinction des sons brefs et reproductibilité. Non vérifié : écoute réelle (Mac muet pendant les tests), niveaux relatifs à régler à l'oreille par Kevin.
