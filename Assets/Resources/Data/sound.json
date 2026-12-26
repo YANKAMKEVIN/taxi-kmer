@@ -1,0 +1,9 @@
+{
+    "_note": "Volumes par famille de sons (lot visible 8) : de 0 à 2, 1 = niveau d'origine des sons synthétisés par script (SoundSynth, RoadSounds ; production propre, aucune licence tierce). Multiplient les volumes propres à chaque son. Valeurs par défaut de Claude, à régler à l'oreille par Kevin. Le volume général est dans le menu Réglages.",
+    "engine": 0.5,
+    "horn": 0.8,
+    "ambience": 1,
+    "rain": 0.7,
+    "effects": 0.9,
+    "voices": 1
+}

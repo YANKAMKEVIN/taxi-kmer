@@ -25,7 +25,7 @@ namespace TaxiKmer.Driving
             _source.loop = true;
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
-            _source.volume = volume;
+            _source.volume = volume * SoundSettings.Volume(Core.Ux.SoundFamily.Horn);
         }
 
         public void SetPressed(bool pressed)
@@ -45,18 +45,11 @@ namespace TaxiKmer.Driving
             }
         }
 
-        /// <summary>Une seconde bouclable : 400 Hz + 500 Hz, légèrement saturés.</summary>
+        /// <summary>Une seconde bouclable (RoadSounds.TaxiHorn) : 400 et 500 Hz rugueux, synthétisés par script.</summary>
         private static AudioClip MakeClip()
         {
-            const int rate = 44100;
-            var data = new float[rate];
-            for (var i = 0; i < rate; i++)
-            {
-                var t = i / (float)rate;
-                var s = Mathf.Sin(2f * Mathf.PI * 400f * t) + 0.8f * Mathf.Sin(2f * Mathf.PI * 500f * t);
-                data[i] = 0.45f * (float)System.Math.Tanh(2.5f * s);
-            }
-            var clip = AudioClip.Create("Klaxon provisoire", rate, 1, rate, false);
+            var data = Core.Ux.RoadSounds.TaxiHorn();
+            var clip = AudioClip.Create("Klaxon du taxi", data.Length, 1, Core.Ux.SoundSynth.Rate, false);
             clip.SetData(data, 0);
             return clip;
         }
