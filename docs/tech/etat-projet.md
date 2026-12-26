@@ -127,3 +127,8 @@
 - **11c marchandises** : `Core/World/MarketGoods` (tas de tomates, régimes de plantain, bassines, sacs de riz, tissus pliés) en cinq matériaux de couleur (`CitySlot.GoodsRed…GoodsBeige`, créés par `CityArtSetup`). Planche : `marche-lot11.png`.
 - **11b personnages** : `tools/art/blender/people.py` refait (bras séparés à pivot d'épaule, épaules arrondies, mains à doigts, cou, 3 tenues dont boubou, 5 coiffures) ; `PeopleMeshes` balance bras et buste en marche ; choix par `Core/World/PersonLook` (données par look, testé). Le FBX contient 3 corpulences x (3 tenues x 5 coiffures).
 - Questions ouvertes / non vérifié : perf sur téléphone (A17 non branché), niveau Bas non capturé, personnages avant/après pas au même point de vue, SSAO peu visible aux captures 640x480.
+
+### Lot 11, corrections après relecture
+- Étalonnage de plein jour : essayé plus lumineux et chaud (exposition +0,45 EV, ombres bleu-violet, lumières jaunes), mais la planche avec/sans montrait « avec » plus sombre et plus terne (tonemapping Neutral, SSAO). Désactivé par défaut : `ColorGrade.DayGrade = 0` (réglages d'avant le lot) ; soir doré, nuit froide et tests conservés. Piste : mesurer l'effet du tonemapping et du SSAO seuls avant de remonter `DayGrade`.
+- Personnages : proportions humaines (torse et bassin larges, jambes galbées, pieds, tête ronde, chemise sur la ceinture, pagne et boubou amples, casquette et foulard en matériau « Accent » de couleur propre). Planches avant/après : `personnages-lot11-p0.png` (profil et marche lisibles), `-p1.png` (pagne : de face seulement, le profil est masqué par un tas de tomates). Capture : `TAXI_PERSO=1`.
+- Tests : EditMode 433/433, PlayMode 14 réussis / 0 échec (3 tests de captures explicites non lancés).

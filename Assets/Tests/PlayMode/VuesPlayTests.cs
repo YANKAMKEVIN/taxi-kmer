@@ -83,7 +83,7 @@ namespace TaxiKmer.PlayModeTests
                 for (var n = 0; n < looks.Length; n++)
                 {
                     var person = PeopleMeshes.Build(null, "Perso");
-                    person.Root.transform.position = basePos + taxi.transform.right * (n * 2.2f);
+                    person.Root.transform.position = basePos + taxi.transform.right * (n * 7f);
                     person.Root.transform.rotation = Quaternion.LookRotation(-taxi.transform.forward);
                     PeopleMeshes.Dress(person, 1, looks[n], new Color(0.2f, 0.45f, 0.85f), Paint);
                     var c0 = person.Root.transform.position + Vector3.up * 1.0f;

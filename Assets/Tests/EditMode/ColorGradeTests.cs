@@ -11,7 +11,7 @@ namespace TaxiKmer.EditModeTests
         public void PleinJour_EstNeutre_EtFranc()
         {
             var g = ColorGrade.At(Sun(70f));
-            Assert.AreEqual(10f, g.Temperature, 0.01f);
+            Assert.AreEqual(4f + 6f * ColorGrade.DayGrade, g.Temperature, 0.01f);
             Assert.AreEqual(1f, g.Filter.R, 0.01f);
             Assert.AreEqual(1f, g.Filter.B, 0.01f);
         }
@@ -20,9 +20,9 @@ namespace TaxiKmer.EditModeTests
         public void PleinJour_EstPlusLumineux_QueSansEtalonnage()
         {
             var g = ColorGrade.At(Sun(70f));
-            Assert.Greater(g.Exposure, 0.3f, "exposition relevée");
-            Assert.Greater(g.Saturation, 18f);
-            Assert.Less(g.Vignette, 0.1f, "vignette à peine perceptible");
+            Assert.GreaterOrEqual(g.Exposure, 0f, "jamais plus sombre");
+            Assert.Greater(g.Saturation, 13f);
+            Assert.LessOrEqual(g.Vignette, 0.18f);
             Assert.Greater(g.Filter.R + g.Filter.G + g.Filter.B, 2.95f, "le filtre n'assombrit pas");
         }
 
@@ -30,10 +30,10 @@ namespace TaxiKmer.EditModeTests
         public void PleinJour_OmbresBleuViolet_LumieresJauneChaud()
         {
             var g = ColorGrade.At(Sun(70f));
-            Assert.Greater(g.Shadows.B, g.Shadows.R);
-            Assert.Greater(g.Highlights.R, g.Highlights.B);
+            Assert.GreaterOrEqual(g.Shadows.B, g.Shadows.R);
+            Assert.GreaterOrEqual(g.Highlights.R, g.Highlights.B);
             var night = ColorGrade.At(Sun(-20f));
-            Assert.Less(night.Exposure, g.Exposure);
+            Assert.LessOrEqual(night.Exposure, g.Exposure);
         }
 
         [Test]

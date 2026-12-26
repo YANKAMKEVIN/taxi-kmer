@@ -24,6 +24,9 @@ namespace TaxiKmer.Core.World
     /// </summary>
     public static class ColorGrade
     {
+        /// <summary>Poids de l'étalonnage de plein jour (0 = réglages d'avant le lot 11, 1 = jour relevé, plus chaud). Mis à 0 : les captures avec/sans montraient « avec » plus sombre et plus terne que « sans » ; le soir doré et la nuit restent étalonnés.</summary>
+        public const float DayGrade = 0f;
+
         public static GradeState At(DayLightState light)
         {
             // low : 0 en plein jour (soleil > 35°), 1 quand le soleil touche l'horizon.
@@ -32,15 +35,15 @@ namespace TaxiKmer.Core.World
             var night = Smooth(Clamp01((2f - light.Elevation) / 10f));
             var g = new GradeState
             {
-                Temperature = 10f + 16f * low * (1f - night) - 24f * night,
-                Contrast = 16f + 6f * low * (1f - night) - 8f * night,
-                Saturation = 22f + 4f * low * (1f - night) - 34f * night,
-                Vignette = 0.07f + 0.08f * low + 0.08f * night,
+                Temperature = (4f + 6f * DayGrade) + 16f * low * (1f - night) - 24f * night,
+                Contrast = (12f + 4f * DayGrade) + 6f * low * (1f - night) - 8f * night,
+                Saturation = (14f + 8f * DayGrade) + 4f * low * (1f - night) - 34f * night,
+                Vignette = (0.18f - 0.11f * DayGrade) + 0.08f * low + 0.08f * night,
                 // Plein jour : image nettement plus claire ; la nuit, pas de relèvement.
-                Exposure = 0.45f * (1f - night) - 0.05f * low * (1f - night),
+                Exposure = 0.45f * DayGrade * (1f - night) - 0.05f * low * (1f - night),
             };
             // Ombres bleu-violet, lumières jaune chaud : d'autant plus marquées que le jour est franc.
-            var day = 1f - night;
+            var day = (1f - night) * DayGrade;
             g.Shadows = new Rgb(1f - 0.05f * day, 1f - 0.07f * day, 1f + 0.14f * day);
             g.Highlights = new Rgb(1f + 0.08f * day, 1f + 0.04f * day, 1f - 0.12f * day);
             // Filtre : doré au soleil bas (sans assombrir : le rouge reste plein), bleu nuit sous l'horizon.
