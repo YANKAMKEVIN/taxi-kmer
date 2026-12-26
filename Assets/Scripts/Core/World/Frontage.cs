@@ -100,6 +100,11 @@ namespace TaxiKmer.Core.World
                     // Emprise (de la face avant jusqu'à sa profondeur) libre de tout bâtiment : sondée tous les 2 m.
                     var depth = kind == FrontageKind.Wall ? 0.3f : kind == FrontageKind.Building ? c.buildingDepth : 3f;
                     var free = clearance >= offset - 0.5f && !nearOtherRoad(x, z);
+                    // Toute l'emprise (avant et arrière, tous les mètres) hors de la chaussée : dans un virage, le bout d'un mur
+                    // large ou d'un conteneur retombe sur le goudron alors que son milieu en est loin (arrêtait l'autopilote).
+                    for (var t = -width / 2f; free && t <= width / 2f + 1e-3f; t += 1f)
+                        free = !edges.OnRoad(route, cum, x + dx * t, z + dz * t, 0.6f) &&
+                               !edges.OnRoad(route, cum, x + dx * t + rx * depth, z + dz * t + rz * depth, 0.6f);
                     for (var t = -width / 2f; free && t <= width / 2f + 1e-3f; t += Math.Max(1f, Math.Min(2f, width / 2f)))
                         free = !blocked(x + dx * t + rx * depth / 2f, z + dz * t + rz * depth / 2f, depth / 2f + 0.4f);
                     var variant = rnd.Next(16);
