@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 using TaxiKmer.Driving;
-using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -50,11 +49,10 @@ namespace TaxiKmer.PlayModeTests
             sb.AppendLine($"# {tag} ; pluie={rain} ; Mac, pas téléphone");
             foreach (var level in new[] { "Bas", "Moyen", "Haut" })
             {
-                var index = System.Array.IndexOf(QualitySettings.names, level);
-                Assert.GreaterOrEqual(index, 0, "niveau " + level);
-                QualitySettings.SetQualityLevel(index, true);
-                QualitySettings.vSyncCount = 0;
-                Application.targetFrameRate = -1;
+                var cfg = QualityView.LoadConfig();
+                var gameLevel = System.Array.FindIndex(cfg.levels, l => l.name == level);
+                Assert.GreaterOrEqual(gameLevel, 0, "niveau " + level);
+                PlayerPrefs.SetInt(QualityView.PrefKey, gameLevel);
                 SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-perf-" + System.Guid.NewGuid());
                 StreetView.TitleDone = true;
                 SetRain(rain);
@@ -63,10 +61,11 @@ namespace TaxiKmer.PlayModeTests
                 yield return new WaitForSeconds(1f);
                 var view = Object.FindFirstObjectByType<StreetView>();
                 view.gameObject.AddComponent<Autopilot>();
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = 1000; // sans limite : on mesure le coût, pas la cadence visée
                 yield return new WaitForSeconds(8f);
-                using var draw = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
-                using var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
-                using var setPass = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+                var statsType = System.Type.GetType("UnityEditor.UnityStats, UnityEditor");
+                long Stat(string n) => System.Convert.ToInt64(statsType?.GetProperty(n)?.GetValue(null) ?? 0L);
                 var dt = new List<float>(); var d = new List<long>(); var tr = new List<long>(); var sp = new List<long>(); var parts = new List<int>();
                 var t0 = Time.realtimeSinceStartup;
                 var systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
@@ -75,7 +74,7 @@ namespace TaxiKmer.PlayModeTests
                 {
                     yield return null;
                     dt.Add(Time.unscaledDeltaTime * 1000f);
-                    d.Add(draw.LastValue); tr.Add(tris.LastValue); sp.Add(setPass.LastValue);
+                    d.Add(Stat("drawCalls")); tr.Add(Stat("triangles")); sp.Add(Stat("setPassCalls"));
                     if (Time.realtimeSinceStartup > nextSystems) { systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None); nextSystems += 5f; }
                     var n = 0; foreach (var s in systems) if (s != null) n += s.particleCount;
                     parts.Add(n);
