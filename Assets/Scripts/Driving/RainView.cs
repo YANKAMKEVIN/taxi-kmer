@@ -11,6 +11,9 @@ namespace TaxiKmer.Driving
         /// <summary>Force la pluie (captures et tests) quel que soit le temps de la journée.</summary>
         public static bool Forced;
 
+        /// <summary>Force le sec (mesures de coût comparables) même si la journée est pluvieuse ; sans effet si <see cref="Forced"/>.</summary>
+        public static bool ForcedDry;
+
         private ParticleSystem _rain;
         private ParticleSystem _splash;
         private Transform _wet;
@@ -122,7 +125,7 @@ namespace TaxiKmer.Driving
 
         private void Update()
         {
-            var target = Forced || StreetViewRaining ? 1f : 0f;
+            var target = Forced || (StreetViewRaining && !ForcedDry) ? 1f : 0f;
             _level = Mathf.MoveTowards(_level, target, Time.deltaTime / 3f);
             TaxiKmer.Core.World.SkyOvercast.Level = _level;
             if (_camera == null) return;

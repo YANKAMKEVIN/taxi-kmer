@@ -31,6 +31,13 @@ namespace TaxiKmer.PlayModeTests
             StreetView.TitleDone = false;
             SaveService.DirectoryForTests = null;
             SetRain(false);
+            SetStatic("ForcedDry", false);
+        }
+
+        private static void SetStatic(string name, bool on)
+        {
+            var t = typeof(StreetView).Assembly.GetType("TaxiKmer.Driving.RainView");
+            t?.GetField(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.SetValue(null, on);
         }
 
         private static void SetRain(bool on)
@@ -56,6 +63,7 @@ namespace TaxiKmer.PlayModeTests
                 SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-perf-" + System.Guid.NewGuid());
                 StreetView.TitleDone = true;
                 SetRain(rain);
+                SetStatic("ForcedDry", !rain);
                 SceneManager.LoadScene("Monde");
                 yield return null;
                 yield return new WaitForSeconds(1f);
@@ -64,25 +72,54 @@ namespace TaxiKmer.PlayModeTests
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 1000; // sans limite : on mesure le coût, pas la cadence visée
                 yield return new WaitForSeconds(8f);
-                var statsType = System.Type.GetType("UnityEditor.UnityStats, UnityEditor");
-                long Stat(string n) => System.Convert.ToInt64(statsType?.GetProperty(n)?.GetValue(null) ?? 0L);
-                var dt = new List<float>(); var d = new List<long>(); var tr = new List<long>(); var sp = new List<long>(); var parts = new List<int>();
+                var dt = new List<float>(); var vis = new List<long>(); var tr = new List<long>(); var parts = new List<int>();
+                var rt = new RenderTexture(1280, 720, 24);
+                var px = new Texture2D(1, 1);
+                var sw = new System.Diagnostics.Stopwatch();
                 var t0 = Time.realtimeSinceStartup;
                 var systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
-                var nextSystems = t0 + 5f;
+                var frame = 0;
                 while (Time.realtimeSinceStartup - t0 < 60f)
                 {
                     yield return null;
-                    dt.Add(Time.unscaledDeltaTime * 1000f);
-                    d.Add(Stat("drawCalls")); tr.Add(Stat("triangles")); sp.Add(Stat("setPassCalls"));
-                    if (Time.realtimeSinceStartup > nextSystems) { systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None); nextSystems += 5f; }
-                    var n = 0; foreach (var s in systems) if (s != null) n += s.particleCount;
-                    parts.Add(n);
+                    frame++;
+                    var cam = Camera.main;
+                    float render = 0f;
+                    if (cam != null)
+                    {
+                        // Le rendu en lot sans fenêtre ne dessine rien tout seul : on rend nous-mêmes, puis on relit un pixel
+                        // pour attendre la fin du travail du GPU. Temps d'image = simulation + rendu synchrone.
+                        sw.Restart();
+                        cam.targetTexture = rt;
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        px.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                        RenderTexture.active = null;
+                        cam.targetTexture = null;
+                        render = (float)sw.Elapsed.TotalMilliseconds;
+                    }
+                    dt.Add(Time.unscaledDeltaTime * 1000f + render);
+                    if (frame % 30 == 0)
+                    {
+                        systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
+                        long n = 0, ntri = 0;
+                        foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                        {
+                            if (!r.isVisible) continue;
+                            var mf = r.GetComponent<MeshFilter>();
+                            if (mf == null || mf.sharedMesh == null) continue;
+                            n++; for (var i = 0; i < mf.sharedMesh.subMeshCount; i++) ntri += mf.sharedMesh.GetIndexCount(i) / 3;
+                        }
+                        vis.Add(n); tr.Add(ntri);
+                        var pc = 0; foreach (var s in systems) if (s != null) pc += s.particleCount;
+                        parts.Add(pc);
+                    }
                 }
+                Object.Destroy(rt);
                 dt.Sort();
                 double Mean(IEnumerable<long> v) => v.Count() == 0 ? 0 : v.Average();
                 sb.AppendLine($"[{level}] images={dt.Count} ms_moy={dt.Average():0.00} ms_p95={dt[(int)(dt.Count * 0.95)]:0.00} " +
-                    $"draw_moy={Mean(d):0} tris_moy={Mean(tr):0} setpass_moy={Mean(sp):0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
+                    $"objets_visibles_moy={vis.Average():0} tris_visibles_moy={tr.Average():0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
                 // Plus gros groupes de triangles de la scène (géométrie active, à l'instant de la mesure).
                 var groups = new Dictionary<string, long>();
                 long total = 0;
