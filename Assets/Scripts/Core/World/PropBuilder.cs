@@ -125,11 +125,10 @@ namespace TaxiKmer.Core.World
             foreach (var (a, b) in new[] { (-0.75f, -0.38f), (0.75f, -0.38f), (-0.75f, 0.38f), (0.75f, 0.38f) })
                 WorldGeometry.AddBox(wood, p.X + p.DirX * a + rx * b, 0.42f, p.Z + p.DirZ * a + rz * b, 0.06f, 0.84f, 0.06f, p.DirX, p.DirZ);
             // Marchandise : petits tas colorés (texture des enseignes : couleurs vives).
-            var goods = set.Get(Goods);
-            for (var k = 0; k < 5; k++)
+            for (var k = 0; k < 3; k++)
             {
-                var a = -0.6f + k * 0.3f;
-                WorldGeometry.AddBox(goods, p.X + p.DirX * a, 0.98f, p.Z + p.DirZ * a, 0.5f, 0.18f + (k % 2) * 0.08f, 0.22f, p.DirX, p.DirZ);
+                var a = -0.55f + k * 0.55f;
+                MarketGoods.OnTable(set, p.Variant + k * 2, p.Variant * 5 + k, p.X + p.DirX * a, 0.89f, p.Z + p.DirZ * a, p.DirX, p.DirZ);
             }
             // Parasol : mât et toile en cône à huit pans, de la couleur tirée.
             Cylinder(wood, p.X, 0.85f, p.Z, p.X, 2.45f, p.Z, 0.03f, 0.03f, 5);
