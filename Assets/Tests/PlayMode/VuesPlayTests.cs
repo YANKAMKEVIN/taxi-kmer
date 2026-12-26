@@ -109,6 +109,34 @@ namespace TaxiKmer.PlayModeTests
                 }
                 Time.timeScale = 1f;
             }
+            // TAXI_PLAZA=<m> : le pôle (carrefour, marché) à cette distance le long de l'itinéraire, vu de près puis de haut.
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("TAXI_PLAZA"), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var hubAlong))
+            {
+                var street = Object.FindFirstObjectByType<StreetView>();
+                var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var xz = (float[])typeof(StreetView).GetField("_xz", flags).GetValue(street);
+                var cum = (float[])typeof(StreetView).GetField("_cum", flags).GetValue(street);
+                TaxiKmer.Core.World.WorldGeometry.SampleAlong(xz, cum, hubAlong, out var hx, out var hz, out var hdx, out var hdz);
+                var centre = new Vector3(hx, 1.0f, hz);
+                var fwd = new Vector3(hdx, 0f, hdz);
+                var right = new Vector3(hdz, 0f, -hdx);
+                var camP = Camera.main;
+                var chaseP = camP.GetComponent<ChaseCamera>();
+                if (chaseP != null) chaseP.enabled = false;
+                camP.transform.position = centre - fwd * 20f + right * 2f + Vector3.up * 2.6f;
+                camP.transform.rotation = Quaternion.LookRotation(centre + fwd * 10f - camP.transform.position);
+                yield return null;
+                Shoot(camP, Path.Combine(dir, tag + "_plaza_rue.png"));
+                camP.transform.position = centre - right * 16f - fwd * 8f + Vector3.up * 3.2f;
+                camP.transform.rotation = Quaternion.LookRotation(centre - camP.transform.position + Vector3.down * 0.6f);
+                yield return null;
+                Shoot(camP, Path.Combine(dir, tag + "_plaza_cote.png"));
+                camP.transform.position = centre + Vector3.up * 38f - fwd * 6f;
+                camP.transform.rotation = Quaternion.LookRotation(centre - camP.transform.position, fwd);
+                yield return null;
+                Shoot(camP, Path.Combine(dir, tag + "_plaza_haut.png"));
+            }
             // TAXI_ROUTE_M : une prise de plus en roulant, sur la route à cette distance (m) du départ, caméra de poursuite.
             if (float.TryParse(System.Environment.GetEnvironmentVariable("TAXI_ROUTE_M"), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var along))

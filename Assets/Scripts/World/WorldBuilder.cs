@@ -190,6 +190,43 @@ namespace TaxiKmer.World
             };
         }
 
+        /// <summary>Test « sur une chaussée, toutes rues confondues, à cette marge près » : segments en grille de 20 m (mobilier de rue).</summary>
+        private static System.Func<float, float, float, bool> AllRoadsIndex(WorldData data)
+        {
+            var grid = new Dictionary<Vector2Int, List<Vector4>>();
+            var halfWidths = new Dictionary<Vector4, float>();
+            foreach (var r in data.roads)
+            {
+                if (r.xz.Length < 4) continue;
+                var half = Mathf.Max(3f, r.width) / 2f;
+                var pad = half + 5f;
+                for (var i = 0; i + 3 < r.xz.Length; i += 2)
+                {
+                    var seg = new Vector4(r.xz[i], r.xz[i + 1], r.xz[i + 2], r.xz[i + 3]);
+                    halfWidths[seg] = half;
+                    int x0 = Mathf.FloorToInt((Mathf.Min(seg.x, seg.z) - pad) / 20f), x1 = Mathf.FloorToInt((Mathf.Max(seg.x, seg.z) + pad) / 20f);
+                    int z0 = Mathf.FloorToInt((Mathf.Min(seg.y, seg.w) - pad) / 20f), z1 = Mathf.FloorToInt((Mathf.Max(seg.y, seg.w) + pad) / 20f);
+                    for (var gx = x0; gx <= x1; gx++)
+                        for (var gz = z0; gz <= z1; gz++)
+                        {
+                            var key = new Vector2Int(gx, gz);
+                            if (!grid.TryGetValue(key, out var list)) grid[key] = list = new List<Vector4>();
+                            list.Add(seg);
+                        }
+                }
+            }
+            return (x, z, margin) =>
+            {
+                if (!grid.TryGetValue(new Vector2Int(Mathf.FloorToInt(x / 20f), Mathf.FloorToInt(z / 20f)), out var list)) return false;
+                foreach (var s in list)
+                    if (SegmentDistance(x, z, s.x, s.y, s.z, s.w) < halfWidths[s] + margin) return true;
+                return false;
+            };
+        }
+
+        /// <summary>Personnes debout des marchés et carrefours (affichées par <c>TrafficView.AddCrowd</c>).</summary>
+        public IReadOnlyList<CrowdSpot> CrowdSpots { get; private set; } = new List<CrowdSpot>();
+
         private List<Prop> BuildProps(WorldData data, Dictionary<Vector2Int, MeshSet> props, Dictionary<Vector2Int, MeshSet> sidewalks)
         {
             var text = Resources.Load<TextAsset>("Data/roadside");
@@ -253,6 +290,24 @@ namespace TaxiKmer.World
             // Végétation, taches de sol, traces, flaques, cailloux (niveau Bas : moins dense via quality.json plus tard).
             GroundDressing.Build((x, z) => GetSet(props, Cell(x, z)), (x, z) => GetSet(sidewalks, Cell(x, z)), data.route?.xz, edges,
                 NearJunction, Occupied, new GroundDressing.Options { SidewalkWidth = fConfig.sidewalkWidth }, 5531);
+            // Mobilier de rue et marchés autour des carrefours (Core/World/StreetFurniture) : étals bâchés, parasols, billboards,
+            // panneaux, abribus, kiosques et la foule qui s'y presse.
+            var plazaText = Resources.Load<TextAsset>("Data/plaza");
+            var plazaConfig = plazaText != null ? JsonUtility.FromJson<PlazaConfig>(plazaText.text) : new PlazaConfig();
+            var onAnyRoad = AllRoadsIndex(data);
+            bool OccupiedByFrontage(float x, float z, float r)
+            {
+                if (Blocked(x, z, r)) return true;
+                foreach (var f in frontage)
+                    if ((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z) < (f.Width / 2f + r) * (f.Width / 2f + r)) return true;
+                return false;
+            }
+            var plaza = StreetFurniture.Plan(plazaConfig, data.route?.xz, edges, onAnyRoad, OccupiedByFrontage, 8317);
+            var plazaSets = new Dictionary<Vector2Int, MeshSet>();
+            foreach (var item in plaza.Items) StreetFurnitureBuilder.Build(GetSet(plazaSets, Cell(item.X, item.Z)), item);
+            Emit(transform, "Mobilier de rue", plazaSets, false);
+            CrowdSpots = plaza.Crowd;
+            Debug.Log($"[TaxiKmer] Mobilier de rue : {plaza.Items.Count} éléments, {plaza.Crowd.Count} personnes.");
             var cityStyle = LoadStyle(); // atlas des façades photo
             foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);
             Emit(transform, "Front de rue", front, true); // murs et kiosques solides : on ne roule pas au travers

@@ -1,0 +1,10 @@
+{
+    "_note": "26/12 (visible 5) : mobilier de rue et marchés autour des carrefours (départ au dispensaire, carrefour/marché de Messassi, pont d'Emana). alongMeters = distance le long de l'itinéraire ; radius en m ; stallRows = rangées d'étals bâchés (3 à 6 étals) ; crowd = personnes debout. Valeurs par défaut de Claude, à régler avec Kevin sur les captures.",
+    "stallSpacing": 2.6,
+    "roadMargin": 1.4,
+    "hubs": [
+        { "name": "Dispensaire de Messassi", "alongMeters": 0, "radius": 40, "stallRows": 7, "parasols": 12, "billboards": 2, "signs": 5, "shelters": 1, "kiosks": 3, "crowd": 30 },
+        { "name": "Carrefour / marché de Messassi", "alongMeters": 631, "radius": 55, "stallRows": 14, "parasols": 18, "billboards": 3, "signs": 7, "shelters": 2, "kiosks": 4, "crowd": 56 },
+        { "name": "Pont d'Emana", "alongMeters": 1567, "radius": 45, "stallRows": 6, "parasols": 10, "billboards": 2, "signs": 5, "shelters": 1, "kiosks": 3, "crowd": 26 }
+    ]
+}

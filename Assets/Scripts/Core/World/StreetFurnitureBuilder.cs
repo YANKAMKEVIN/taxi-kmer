@@ -1,0 +1,131 @@
+using System;
+
+namespace TaxiKmer.Core.World
+{
+    /// <summary>
+    /// Maillages du mobilier de rue (<see cref="StreetFurniture"/>) dans les emplacements du monde habillé : étal bâché sur
+    /// quatre perches (marchandise, caisses), parasol, billboard sur deux poteaux (enseigne de l'atlas, deux faces),
+    /// panneau de signalisation, abribus en tôle, kiosque. Repère local : u le long de la façade, w vers l'avant.
+    /// </summary>
+    public static class StreetFurnitureBuilder
+    {
+        public static void Build(MeshSet set, FurnitureItem f)
+        {
+            switch (f.Kind)
+            {
+                case FurnitureKind.TarpStall: TarpStall(set, f); break;
+                case FurnitureKind.Parasol:
+                    PropBuilder.Build(set, new Prop { Kind = PropKind.Stall, X = f.X, Z = f.Z, DirX = f.DirX, DirZ = f.DirZ, Scale = 1f, Variant = f.Variant % 3 }, new RoadsideConfig());
+                    break;
+                case FurnitureKind.Billboard: Billboard(set, f); break;
+                case FurnitureKind.RoadSign: RoadSign(set, f); break;
+                case FurnitureKind.Shelter: Shelter(set, f); break;
+                case FurnitureKind.Kiosk:
+                    // Le kiosque de Frontage a sa face avant en (X, Z) et s'étend vers l'arrière : on décale du demi-profondeur.
+                    Frontage.Build(set, new FrontageItem
+                    {
+                        Kind = FrontageKind.Kiosk, X = f.X + f.NormalX * 1.2f, Z = f.Z + f.NormalZ * 1.2f, DirX = f.DirX, DirZ = f.DirZ,
+                        NormalX = f.NormalX, NormalZ = f.NormalZ, Width = 2.6f, Variant = f.Variant,
+                    });
+                    break;
+            }
+        }
+
+        private static (float x, float z) At(FurnitureItem f, float u, float w) => (f.X + f.DirX * u + f.NormalX * w, f.Z + f.DirZ * u + f.NormalZ * w);
+
+        private static void Post(MeshData m, FurnitureItem f, float u, float w, float h, float thick = 0.07f)
+        {
+            var (x, z) = At(f, u, w);
+            WorldGeometry.AddBox(m, x, h / 2f, z, thick, h, thick, f.DirX, f.DirZ);
+        }
+
+        private static void TarpStall(MeshSet set, FurnitureItem f)
+        {
+            var wood = set.Get(PropBuilder.Stall);
+            var goods = set.Get(PropBuilder.Goods);
+            // Table et ses pieds, caisses dessous.
+            var (tx, tz) = At(f, 0f, 0.15f);
+            WorldGeometry.AddBox(wood, tx, 0.8f, tz, 0.95f, 0.07f, 2.1f, f.DirX, f.DirZ);
+            foreach (var su in new[] { -0.95f, 0.95f })
+                foreach (var sw in new[] { -0.3f, 0.6f })
+                {
+                    var (lx, lz) = At(f, su, sw);
+                    WorldGeometry.AddBox(wood, lx, 0.38f, lz, 0.06f, 0.76f, 0.06f, f.DirX, f.DirZ);
+                }
+            var (cx, cz) = At(f, -0.5f + (f.Variant % 3) * 0.5f, 0.1f);
+            WorldGeometry.AddBox(wood, cx, 0.22f, cz, 0.5f, 0.4f, 0.6f, f.DirX, f.DirZ);
+            // Marchandise : tas serrés de hauteurs variées, sur toute la table.
+            for (var k = 0; k < 7; k++)
+            {
+                var (gx, gz) = At(f, -0.9f + k * 0.3f, 0.18f + ((k + f.Variant) % 2) * 0.12f);
+                WorldGeometry.AddBox(goods, gx, 0.84f + (0.07f + 0.05f * ((k * 5 + f.Variant) % 4)), gz, 0.3f, 0.14f + 0.1f * ((k * 5 + f.Variant) % 4), 0.28f, f.DirX, f.DirZ);
+            }
+            // Quatre perches : l'arrière plus haut que l'avant, la bâche penche vers les clients.
+            const float hb = 2.65f, hf = 2.05f;
+            Post(wood, f, -1.15f, -0.85f, hb); Post(wood, f, 1.15f, -0.85f, hb);
+            Post(wood, f, -1.15f, 1.0f, hf); Post(wood, f, 1.15f, 1.0f, hf);
+            // Bâche : bande de rectangles qui ondulent, double face, couleur d'un des trois parasols (la variante > 2 : tôle).
+            var tarp = f.Variant >= 3 ? set.Get((int)CitySlot.RoofTin) : set.Get(PropBuilder.Umbrella0 + f.Variant % 3);
+            const int cols = 5;
+            for (var i = 0; i < cols; i++)
+            {
+                float u0 = -1.35f + 2.7f * i / cols, u1 = -1.35f + 2.7f * (i + 1) / cols;
+                var sag0 = 0.05f * (float)Math.Sin(i * 2.1f + f.Variant); var sag1 = 0.05f * (float)Math.Sin((i + 1) * 2.1f + f.Variant);
+                var (bx0, bz0) = At(f, u0, -1.0f); var (bx1, bz1) = At(f, u1, -1.0f);
+                var (fx0, fz0) = At(f, u0, 1.35f); var (fx1, fz1) = At(f, u1, 1.35f);
+                var a = new Vec3(bx0, hb + 0.05f + sag0, bz0); var b = new Vec3(bx1, hb + 0.05f + sag1, bz1);
+                var c1 = new Vec3(fx1, hf - 0.02f + sag1, fz1); var d1 = new Vec3(fx0, hf - 0.02f + sag0, fz0);
+                foreach (var up in new[] { 1f, -1f })
+                {
+                    var ia = tarp.AddVertex(a, 0f, 1f); var ib = tarp.AddVertex(b, 1f, 1f);
+                    var ic = tarp.AddVertex(c1, 1f, 0f); var id = tarp.AddVertex(d1, 0f, 0f);
+                    tarp.AddTriangle(ia, ib, ic, new Vec3(0f, up, 0f));
+                    tarp.AddTriangle(ia, ic, id, new Vec3(0f, up, 0f));
+                }
+            }
+        }
+
+        private static void Billboard(MeshSet set, FurnitureItem f)
+        {
+            var pole = set.Get(PropBuilder.Pole);
+            var hw = f.Width / 2f;
+            foreach (var u in new[] { -hw + 0.4f, hw - 0.4f }) Post(pole, f, u, 0f, 4.2f, 0.2f);
+            // Caisson (dos et cadre) et deux faces d'enseigne tirées de l'atlas.
+            var (bx, bz) = At(f, 0f, 0f);
+            WorldGeometry.AddBox(pole, bx, 3.5f, bz, 0.16f, 1.2f, f.Width, f.DirX, f.DirZ);
+            var signs = set[CitySlot.Signs];
+            var (lx, lz) = At(f, -hw, 0.09f);
+            FacadeBuilder.AtlasQuad(signs, lx, lz, f.DirX, f.DirZ, 0.05f, f.Width - 0.1f, 2.96f, 4.04f, f.NormalX, f.NormalZ, f.Variant % 16, 2, 8);
+            var (rx, rz) = At(f, hw, -0.09f);
+            FacadeBuilder.AtlasQuad(signs, rx, rz, -f.DirX, -f.DirZ, 0.05f, f.Width - 0.1f, 2.96f, 4.04f, -f.NormalX, -f.NormalZ, (f.Variant + 5) % 16, 2, 8);
+        }
+
+        private static void RoadSign(MeshSet set, FurnitureItem f)
+        {
+            var pole = set.Get(PropBuilder.Pole);
+            Post(pole, f, 0f, 0f, 2.5f, 0.07f);
+            var colour = set.Get(PropBuilder.Umbrella0 + f.Variant % 3);
+            var (px, pz) = At(f, 0f, 0.05f);
+            WorldGeometry.AddBox(colour, px, 2.2f, pz, 0.03f, 0.62f, 0.62f, f.DirX, f.DirZ);
+            if (f.Variant % 2 == 0) WorldGeometry.AddBox(colour, px, 1.7f, pz, 0.03f, 0.2f, 0.5f, f.DirX, f.DirZ);
+        }
+
+        private static void Shelter(MeshSet set, FurnitureItem f)
+        {
+            var wood = set.Get(PropBuilder.Stall);
+            var tin = set.Get((int)CitySlot.RoofTin);
+            var wall = set.Get((int)CitySlot.Wall0 + f.Variant % 8);
+            const float hw = 1.8f, hd = 0.9f;
+            foreach (var u in new[] { -hw, hw })
+                foreach (var w in new[] { -hd, hd }) Post(wood, f, u, w, w < 0 ? 2.6f : 2.3f, 0.1f);
+            // Toit en tôle qui penche vers l'avant, mur du fond, banc.
+            var (rx, rz) = At(f, 0f, 0f);
+            WorldGeometry.AddBox(tin, rx, 2.5f, rz, 2.2f, 0.07f, 3.9f, f.DirX, f.DirZ);
+            var (wx, wz) = At(f, 0f, -hd);
+            WorldGeometry.AddBox(wall, wx, 1.35f, wz, 0.12f, 2.1f, 3.6f, f.DirX, f.DirZ);
+            var (bx, bz) = At(f, 0f, -hd + 0.45f);
+            WorldGeometry.AddBox(wood, bx, 0.5f, bz, 0.4f, 0.07f, 3.0f, f.DirX, f.DirZ);
+            foreach (var u in new[] { -1.3f, 1.3f }) { var (lx, lz) = At(f, u, -hd + 0.45f); WorldGeometry.AddBox(wood, lx, 0.24f, lz, 0.35f, 0.48f, 0.07f, f.DirX, f.DirZ); }
+        }
+    }
+}
