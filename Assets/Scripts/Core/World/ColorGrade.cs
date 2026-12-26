@@ -25,7 +25,7 @@ namespace TaxiKmer.Core.World
     public static class ColorGrade
     {
         /// <summary>Poids de l'étalonnage de plein jour (0 = réglages d'avant le lot 11, 1 = jour relevé, plus chaud). Mis à 0 : les captures avec/sans montraient « avec » plus sombre et plus terne que « sans » ; le soir doré et la nuit restent étalonnés.</summary>
-        public const float DayGrade = 0f;
+        public static float DayGrade = 0f;
 
         public static GradeState At(DayLightState light)
         {

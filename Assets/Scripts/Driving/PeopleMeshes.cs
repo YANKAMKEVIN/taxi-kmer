@@ -17,6 +17,10 @@ namespace TaxiKmer.Driving
         public MeshFilter ArmFilterL, ArmFilterR;
         public MeshRenderer ArmRendererL, ArmRendererR;
         public Transform BodyTransform;
+        /// <summary>Mollets (pivot au genou) et avant-bras (pivot au coude) : articulations de la marche.</summary>
+        public Transform ShinL, ShinR, ForeL, ForeR;
+        public MeshFilter ShinFilterL, ShinFilterR, ForeFilterL, ForeFilterR;
+        public MeshRenderer ShinRendererL, ShinRendererR, ForeRendererL, ForeRendererR;
         public MeshFilter LegFilterL, LegFilterR;
         public MeshRenderer LegRendererL, LegRendererR;
         public float Phase;
@@ -78,11 +82,11 @@ namespace TaxiKmer.Driving
         private static string ModelName(string kind, int corpulence, bool dress) => $"{kind}_{corpulence}_{(dress ? 1 : 0)}";
 
         /// <summary>Matériaux d'un maillage modélisé, dans l'ordre de ses sous-maillages (repérés par leur nom).</summary>
-        private static Material[] ModelMats(string meshName, Material skin, Material top, Material bottom, Material dark, Material accent = null)
+        private static Material[] ModelMats(string meshName, Material skin, Material top, Material bottom, Material dark, Material accent = null, Material eye = null)
         {
             var names = ModelMaterials[meshName];
             var r = new Material[names.Length];
-            for (var i = 0; i < r.Length; i++) r[i] = names[i] == "Skin" ? skin : names[i] == "Top" ? top : names[i] == "Bottom" ? bottom : names[i] == "Accent" ? (accent ?? bottom) : dark;
+            for (var i = 0; i < r.Length; i++) r[i] = names[i] == "Skin" ? skin : names[i] == "Top" ? top : names[i] == "Bottom" ? bottom : names[i] == "Accent" ? (accent ?? bottom) : names[i] == "Eye" ? (eye ?? skin) : dark;
             return r;
         }
 
@@ -128,6 +132,11 @@ namespace TaxiKmer.Driving
                 var ar = arm.AddComponent<MeshRenderer>();
                 if (left) { p.ArmL = arm.transform; p.ArmFilterL = af; p.ArmRendererL = ar; }
                 else { p.ArmR = arm.transform; p.ArmFilterR = af; p.ArmRendererR = ar; }
+                var fore = new GameObject("Avant-bras");
+                fore.transform.SetParent(arm.transform, false);
+                var ff = fore.AddComponent<MeshFilter>(); var fr = fore.AddComponent<MeshRenderer>();
+                if (left) { p.ForeL = fore.transform; p.ForeFilterL = ff; p.ForeRendererL = fr; }
+                else { p.ForeR = fore.transform; p.ForeFilterR = ff; p.ForeRendererR = fr; }
                 var leg = new GameObject(left ? "Jambe gauche" : "Jambe droite");
                 leg.transform.SetParent(root.transform, false);
                 leg.transform.localPosition = new Vector3(left ? -0.1f : 0.1f, PersonBuilder.HipHeight, 0f);
@@ -135,6 +144,12 @@ namespace TaxiKmer.Driving
                 var r = leg.AddComponent<MeshRenderer>();
                 if (left) { p.LegL = leg.transform; p.LegFilterL = f; p.LegRendererL = r; }
                 else { p.LegR = leg.transform; p.LegFilterR = f; p.LegRendererR = r; }
+                var shin = new GameObject("Mollet");
+                shin.transform.SetParent(leg.transform, false);
+                shin.transform.localPosition = new Vector3(0f, -0.45f, 0f);
+                var sf = shin.AddComponent<MeshFilter>(); var sr = shin.AddComponent<MeshRenderer>();
+                if (left) { p.ShinL = shin.transform; p.ShinFilterL = sf; p.ShinRendererL = sr; }
+                else { p.ShinR = shin.transform; p.ShinFilterR = sf; p.ShinRendererR = sr; }
             }
             return p;
         }
@@ -147,34 +162,38 @@ namespace TaxiKmer.Driving
             var dress = outfit == 1;
             var skin = material(Skins[(look / 3) % Skins.Length]);
             var bottom = material(dress ? Wax[(look / 2) % Wax.Length] : Bottoms[(look / 5) % Bottoms.Length]);
-            var mats = new[] { skin, material(top), bottom, material(Hair), material(Wax[(look / 3 + 1) % Wax.Length]) };
+            var mats = new[] { skin, material(top), bottom, material(Hair), material(Wax[(look / 3 + 1) % Wax.Length]), material(new Color(0.93f, 0.93f, 0.88f)) };
             var legX = corpulence == 2 ? 0.13f : corpulence == 0 ? 0.08f : 0.1f;
             p.LegL.localPosition = new Vector3(-legX, PersonBuilder.HipHeight, 0f);
             p.LegR.localPosition = new Vector3(legX, PersonBuilder.HipHeight, 0f);
-            if (HasModel(BodyName(corpulence, outfit, hair)))
+            if (HasModel(BodyName(corpulence, outfit, hair)) && HasModel($"Thigh_{corpulence}_{outfit}"))
             {
-                p.BodyFilter.sharedMesh = ModelMeshes[BodyName(corpulence, outfit, hair)];
-                p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = ModelMeshes[LegName(corpulence, outfit)];
-                p.Body.sharedMaterials = ModelMats(BodyName(corpulence, outfit, hair), mats[0], mats[1], mats[2], mats[3], mats[4]);
-                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(LegName(corpulence, outfit), mats[0], mats[1], mats[2], mats[3], mats[4]);
-                var shoulderX = 0.205f * (corpulence == 0 ? 0.82f : corpulence == 2 ? 1.32f : 1f);
-                p.ArmFilterL.sharedMesh = ModelMeshes[ArmName(corpulence, outfit, 0)];
-                p.ArmFilterR.sharedMesh = ModelMeshes[ArmName(corpulence, outfit, 1)];
-                p.ArmRendererL.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 0), mats[0], mats[1], mats[2], mats[3], mats[4]);
-                p.ArmRendererR.sharedMaterials = ModelMats(ArmName(corpulence, outfit, 1), mats[0], mats[1], mats[2], mats[3], mats[4]);
+                MeshRenderer[] none = null;
+                void Set(MeshFilter f, MeshRenderer r, string name) { f.sharedMesh = ModelMeshes[name]; r.sharedMaterials = ModelMats(name, mats[0], mats[1], mats[2], mats[3], mats[4], mats[5]); }
+                Set(p.BodyFilter, p.Body, BodyName(corpulence, outfit, hair));
+                Set(p.LegFilterL, p.LegRendererL, $"Thigh_{corpulence}_{outfit}"); Set(p.LegFilterR, p.LegRendererR, $"Thigh_{corpulence}_{outfit}");
+                Set(p.ShinFilterL, p.ShinRendererL, $"Shin_{corpulence}_{outfit}"); Set(p.ShinFilterR, p.ShinRendererR, $"Shin_{corpulence}_{outfit}");
+                var wk = corpulence == 0 ? 0.82f : corpulence == 2 ? 1.32f : 1f;
+                var shoulderX = 0.205f * wk;
+                Set(p.ArmFilterL, p.ArmRendererL, ArmName(corpulence, outfit, 0)); Set(p.ArmFilterR, p.ArmRendererR, ArmName(corpulence, outfit, 1));
+                Set(p.ForeFilterL, p.ForeRendererL, $"Fore_{corpulence}_{outfit}_0"); Set(p.ForeFilterR, p.ForeRendererR, $"Fore_{corpulence}_{outfit}_1");
                 p.ArmL.localPosition = new Vector3(-shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
                 p.ArmR.localPosition = new Vector3(shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
+                p.ForeL.localPosition = new Vector3(-0.03f * wk, -0.28f, 0.02f);
+                p.ForeR.localPosition = new Vector3(0.03f * wk, -0.28f, 0.02f);
                 p.ArmL.gameObject.SetActive(true); p.ArmR.gameObject.SetActive(true);
+                p.ShinL.gameObject.SetActive(true); p.ShinR.gameObject.SetActive(true);
                 return;
             }
             // Repli : anciens modèles (Body_<c>_<robe>) ou silhouette procédurale ; les bras sont alors cuits dans le corps.
             p.ArmL.gameObject.SetActive(false); p.ArmR.gameObject.SetActive(false);
+            p.ShinL.gameObject.SetActive(false); p.ShinR.gameObject.SetActive(false);
             p.BodyFilter.sharedMesh = Body(corpulence, dress);
             p.LegFilterL.sharedMesh = p.LegFilterR.sharedMesh = Leg(corpulence, dress);
             if (ModelMaterials.ContainsKey(ModelName("Body", corpulence, dress)))
             {
-                p.Body.sharedMaterials = ModelMats(ModelName("Body", corpulence, dress), mats[0], mats[1], mats[2], mats[3], mats[4]);
-                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(ModelName("Leg", corpulence, dress), mats[0], mats[1], mats[2], mats[3], mats[4]);
+                p.Body.sharedMaterials = ModelMats(ModelName("Body", corpulence, dress), mats[0], mats[1], mats[2], mats[3], mats[4], mats[5]);
+                p.LegRendererL.sharedMaterials = p.LegRendererR.sharedMaterials = ModelMats(ModelName("Leg", corpulence, dress), mats[0], mats[1], mats[2], mats[3], mats[4], mats[5]);
             }
             else
             {
@@ -183,21 +202,30 @@ namespace TaxiKmer.Driving
             }
         }
 
-        /// <summary>Balance les jambes selon le chemin parcouru (immobile : jambes droites).</summary>
+        /// <summary>
+        /// Marche : cuisses qui balancent, genou de la jambe libre fléchi (jambe d'appui tendue), bras opposés aux jambes avec le coude
+        /// qui plie quand le bras passe devant, buste qui pivote légèrement. À l'arrêt : tout droit.
+        /// </summary>
         public static void Walk(PersonParts p, float metersMoved, float speed)
         {
             p.Phase += metersMoved * 4.2f;
             var a = PersonBuilder.Swing(p.Phase, speed, true);
             p.LegL.localRotation = Quaternion.Euler(a, 0f, 0f);
             p.LegR.localRotation = Quaternion.Euler(-a, 0f, 0f);
-            // Bras à contre-temps des jambes (amplitude réduite, nulle à l'arrêt) et léger balancement du buste.
-            var k = Mathf.Clamp01(Mathf.Abs(a) / 6f);
-            if (p.ArmL != null && p.ArmL.gameObject.activeSelf)
-            {
-                p.ArmL.localRotation = Quaternion.Euler(-a * 0.8f, 0f, 2f * k);
-                p.ArmR.localRotation = Quaternion.Euler(a * 0.8f, 0f, -2f * k);
-                p.BodyTransform.localRotation = Quaternion.Euler(0f, -a * 0.12f, 0f);
-            }
+            if (p.ArmL == null || !p.ArmL.gameObject.activeSelf) return;
+            var amp = Mathf.Min(28f, speed * 22f);
+            var k = Mathf.Clamp01(amp / 10f);                      // 0 à l'arrêt, 1 en marche franche
+            var c = Mathf.Cos(p.Phase); var sn = Mathf.Sin(p.Phase);
+            p.ShinL.localRotation = Quaternion.Euler(k * 42f * Mathf.Max(0f, -c), 0f, 0f);
+            p.ShinR.localRotation = Quaternion.Euler(k * 42f * Mathf.Max(0f, c), 0f, 0f);
+            // Balancement naturel : environ 28° vers l'avant, 18° vers l'arrière, opposé à la jambe du même côté.
+            var t = a / 28f;                                       // de -1 à 1, positif = jambe gauche en arrière = bras gauche en avant
+            float Arm(float u) => -(u > 0f ? 28f : 18f) * u;
+            p.ArmL.localRotation = Quaternion.Euler(Arm(t), 0f, 3f * k);
+            p.ArmR.localRotation = Quaternion.Euler(Arm(-t), 0f, -3f * k);
+            p.ForeL.localRotation = Quaternion.Euler(-k * (10f + 14f * Mathf.Max(0f, t)), 0f, 0f);   // coude légèrement fléchi, un peu plus en avant
+            p.ForeR.localRotation = Quaternion.Euler(-k * (10f + 14f * Mathf.Max(0f, -t)), 0f, 0f);
+            p.BodyTransform.localRotation = Quaternion.Euler(0f, -a * 0.25f, 0f);
         }
     }
 }

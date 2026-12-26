@@ -375,6 +375,7 @@ namespace TaxiKmer.Driving
             PeopleMeshes.Dress(p, 1, look * 3 + 1, Shirts[look % Shirts.Length], _materialFor ??= MaterialFor); // pas de pagne sur la moto
             p.Root.transform.localPosition = new Vector3(0f, (VehicleAsset.Get(MotoPath).Available ? 0.93f : 0.85f) - Core.World.PersonBuilder.HipHeight, z);
             p.LegL.localRotation = p.LegR.localRotation = Quaternion.Euler(VehicleAsset.Get(MotoPath).Available ? -50f : -75f, 0f, 0f);
+            if (p.ShinL != null && p.ShinL.gameObject.activeSelf) p.ShinL.localRotation = p.ShinR.localRotation = Quaternion.Euler(70f, 0f, 0f); // genoux pliés sur la selle
             return p;
         }
 
