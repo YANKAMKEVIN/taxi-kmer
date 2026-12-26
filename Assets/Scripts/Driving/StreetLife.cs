@@ -15,6 +15,7 @@ namespace TaxiKmer.Driving
         private Transform _camera;
         private Vector3 _center;
         private bool _low = true;
+        private bool _snapped;
 
         public const int MaxGrills = 8;
 
@@ -31,8 +32,8 @@ namespace TaxiKmer.Driving
                 var step = Mathf.Max(1, Mathf.CeilToInt(grills.Count / (float)MaxGrills));
                 for (var i = 0; i < grills.Count && life._smokes.Count < MaxGrills; i += step) life._smokes.Add(NewSmoke(go.transform, grills[i], material));
             }
-            Debug.Log($"[TaxiKmer] La rue vit : {life._smokes.Count} fumées de grill, 6 oiseaux.");
-            life.MakeBirds(6);
+            Debug.Log($"[TaxiKmer] La rue vit : {life._smokes.Count} fumées de grill, 9 oiseaux.");
+            life.MakeBirds(9);
             return life;
         }
 
@@ -80,7 +81,53 @@ namespace TaxiKmer.Driving
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             ps.Play();
+            AddEmbers(go.transform, material);
             return ps;
+        }
+
+        /// <summary>Braises : une plaque orange vif sur le fût et quelques étincelles qui montent et s'éteignent.</summary>
+        private static void AddEmbers(Transform smoke, Material material)
+        {
+            var glow = new GameObject("Braises");
+            glow.transform.SetParent(smoke, false);
+            glow.transform.localPosition = new Vector3(0f, -0.06f, 0f);
+            var mesh = new Mesh { name = "Braises" };
+            mesh.vertices = new[] { new Vector3(-0.27f, 0f, -0.19f), new Vector3(0.27f, 0f, -0.19f), new Vector3(0.27f, 0f, 0.19f), new Vector3(-0.27f, 0f, 0.19f) };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mesh.RecalculateBounds();
+            glow.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var gr = glow.AddComponent<MeshRenderer>();
+            gr.sharedMaterial = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 0.38f, 0.06f) };
+            gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            gr.receiveShadows = false;
+            var sparks = new GameObject("Étincelles");
+            sparks.transform.SetParent(smoke, false);
+            sparks.transform.localPosition = new Vector3(0f, -0.04f, 0f);
+            var ps = sparks.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.07f);
+            main.startColor = new Color(1f, 0.55f, 0.12f, 1f);
+            main.maxParticles = 20;
+            var emission = ps.emission;
+            emission.rateOverTime = 8f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.45f, 0.01f, 0.3f);
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            var color = ps.colorOverLifetime;
+            color.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.7f, 0.2f), 0f), new GradientColorKey(new Color(0.8f, 0.15f, 0.02f), 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            color.color = g;
+            var r = sparks.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            ps.Play();
         }
 
         private void MakeBirds(int count)
@@ -89,7 +136,7 @@ namespace TaxiKmer.Driving
             mesh.vertices = new[] { new Vector3(0f, 0f, 0.35f), new Vector3(0f, 0f, -0.25f), new Vector3(1.1f, 0f, -0.05f) };
             mesh.triangles = new[] { 0, 1, 2, 2, 1, 0 };
             mesh.RecalculateBounds();
-            var material = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.1f, 0.1f, 0.12f).linear };
+            var material = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.2f, 0.22f, 0.27f).linear };
             for (var i = 0; i < count; i++)
             {
                 var bird = new GameObject("Oiseau " + i).transform;
@@ -107,7 +154,7 @@ namespace TaxiKmer.Driving
                     mr.receiveShadows = false;
                     pair[s] = wing.transform;
                 }
-                bird.localScale = Vector3.one * (1.2f + (i % 3) * 0.3f);
+                bird.localScale = Vector3.one * (2.6f + (i % 3) * 0.5f); // des grands oiseaux (rapaces, hérons) : lisibles en vue de conduite
                 _birds.Add(bird);
                 _wings.Add(pair);
             }
@@ -124,15 +171,20 @@ namespace TaxiKmer.Driving
                 foreach (var b in _birds) b.gameObject.SetActive(!low);
             }
             if (low) return;
-            if (_camera != null) _center = Vector3.Lerp(_center, new Vector3(_camera.position.x, 0f, _camera.position.z), 0.2f * Time.deltaTime);
+            if (_camera != null)
+            {
+                var target = new Vector3(_camera.position.x, 0f, _camera.position.z);
+                _center = _snapped ? Vector3.Lerp(_center, target, 1.2f * Time.deltaTime) : target; // la volée suit le joueur
+                _snapped = true;
+            }
             var t = Time.time;
             for (var i = 0; i < _birds.Count; i++)
             {
                 // Chaque oiseau tourne autour du centre : rayon, hauteur et sens propres, battements d'ailes décalés.
                 var dir = i % 2 == 0 ? 1f : -1f;
                 var angle = dir * t * (0.05f + 0.01f * i) + i * 1.9f;
-                var radius = 55f + i * 14f;
-                var height = 30f + (i % 3) * 9f + Mathf.Sin(t * 0.3f + i) * 2.5f;
+                var radius = 34f + i * 6f;
+                var height = 15f + (i % 3) * 4f + Mathf.Sin(t * 0.3f + i) * 1.5f;
                 var p = _center + new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius);
                 var tangent = new Vector3(-Mathf.Sin(angle) * dir, 0f, Mathf.Cos(angle) * dir);
                 _birds[i].SetPositionAndRotation(p, Quaternion.LookRotation(tangent, Vector3.up));

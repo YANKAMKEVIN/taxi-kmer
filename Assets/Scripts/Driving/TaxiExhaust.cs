@@ -30,10 +30,10 @@ namespace TaxiKmer.Driving
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.3f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.22f);
-            main.startColor = new Color(0.62f, 0.62f, 0.65f, 0.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.5f);
+            main.startColor = new Color(0.55f, 0.56f, 0.6f, 0.7f);
             main.gravityModifier = -0.05f;
-            main.maxParticles = 40;
+            main.maxParticles = 60;
             var emission = _ps.emission;
             emission.rateOverTime = 0f;
             var shape = _ps.shape;
@@ -60,9 +60,9 @@ namespace TaxiKmer.Driving
         {
             if (_ps == null || _car == null) return;
             var low = QualitySettings.names.Length > 0 && QualitySettings.names[QualitySettings.GetQualityLevel()] == "Bas";
-            var throttle = Mathf.Abs(_car.Command.Throttle);
+            var throttle = Mathf.Max(Mathf.Abs(_car.Command.Throttle), Mathf.Clamp01(_car.SpeedKmh / 30f)); // même sans pied sur l'accélérateur, le pot fume tant que ça roule
             var emission = _ps.emission;
-            emission.rateOverTime = low ? 0f : 3f + 16f * throttle;
+            emission.rateOverTime = low ? 0f : 5f + 22f * throttle;
         }
     }
 }

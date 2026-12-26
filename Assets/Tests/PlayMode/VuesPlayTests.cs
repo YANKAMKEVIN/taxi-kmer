@@ -23,6 +23,7 @@ namespace TaxiKmer.PlayModeTests
             Directory.CreateDirectory(dir);
             SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-vues-" + System.Guid.NewGuid());
             StreetView.TitleDone = true;
+            RainView.Forced = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1";
             PlayerPrefs.DeleteKey(ChaseCamera.PrefKey); // vue extérieure
             SceneManager.LoadScene("Monde");
             yield return null;
@@ -133,6 +134,79 @@ namespace TaxiKmer.PlayModeTests
                         yield return new WaitForSecondsRealtime(0.4f);
                     }
                 }
+            }
+            // TAXI_VIE2=1 : ce qui était codé mais jamais vu (client qui appelle, linge, échappement, oiseaux).
+            if (System.Environment.GetEnvironmentVariable("TAXI_VIE2") == "1")
+            {
+                // Oiseaux : le taxi est remis dans la vue de conduite d'origine, caméra tournée un peu vers le ciel.
+                foreach (var bird in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+                    if (bird.name.StartsWith("Oiseau ")) { var d = (bird.position - t.position).magnitude; Debug.Log($"[Vues] oiseau {bird.name} à {d:F0} m, hauteur {bird.position.y:F0}"); }
+                // Client qui appelle : un bras « Bras qui appelle » actif.
+                Transform arm = null;
+                var bestA = float.MaxValue;
+                foreach (var tr in Resources.FindObjectsOfTypeAll<Transform>())
+                    if (tr.name == "Bras qui appelle" && tr.gameObject.scene.IsValid() && tr.gameObject.activeInHierarchy)
+                    { var d = (tr.position - t.position).sqrMagnitude; if (d < bestA) { bestA = d; arm = tr; } }
+                Debug.Log(arm != null ? $"[Vues] client qui appelle à {Mathf.Sqrt(bestA):F0} m (réel)" : "[Vues] aucun client n'appelle en ce moment");
+                if (arm == null)
+                    foreach (var tr in Resources.FindObjectsOfTypeAll<Transform>())
+                        if (tr.name == "Bras qui appelle" && tr.gameObject.scene.IsValid())
+                        { var d = (tr.position - t.position).sqrMagnitude; if (d < bestA) { bestA = d; arm = tr; } }
+                if (arm != null)
+                {
+                    var wasActive = arm.gameObject.activeSelf;
+                    arm.gameObject.SetActive(true); // si personne n'appelait, on force l'affichage : preuve de la géométrie seulement
+                    var body = arm.parent.position + Vector3.up * 1.2f;
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var toTaxi = t.position - arm.parent.position; toTaxi.y = 0f;
+                        cam.transform.position = body + toTaxi.normalized * 2.8f + Vector3.up * 0.2f;
+                        cam.transform.rotation = Quaternion.LookRotation(body - cam.transform.position);
+                        yield return new WaitForSecondsRealtime(i == 0 ? 0.2f : 0.18f);
+                        Shoot(cam, Path.Combine(dir, tag + "_appel_" + i + ".png"));
+                    }
+                    arm.gameObject.SetActive(wasActive);
+                }
+                // Linge : même point de vue deux fois, 0,4 s d'écart (facade_a).
+                var ly = t.position + Vector3.up * 1.7f;
+                for (var i = 0; i < 2; i++)
+                {
+                    cam.transform.position = ly + t.forward * 6f - t.right * 2f;
+                    cam.transform.rotation = Quaternion.LookRotation(-t.right * 3.5f + t.forward * 0.6f + Vector3.up * 0.9f);
+                    yield return new WaitForSecondsRealtime(i == 0 ? 0.1f : 0.4f);
+                    Shoot(cam, Path.Combine(dir, tag + "_linge_" + i + ".png"));
+                }
+                // Braises : très près du fût.
+                var smk = Resources.FindObjectsOfTypeAll<ParticleSystem>();
+                ParticleSystem near = null; var bestE = float.MaxValue;
+                foreach (var ps in smk) if (ps.name.StartsWith("Fumée") && ps.gameObject.scene.IsValid()) { var d = (ps.transform.position - t.position).sqrMagnitude; if (d < bestE) { bestE = d; near = ps; } }
+                if (near != null)
+                {
+                    var sp = near.transform.position;
+                    cam.transform.position = sp + new Vector3(1.6f, 0.9f, 0f);
+                    cam.transform.rotation = Quaternion.LookRotation(sp - cam.transform.position);
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    Shoot(cam, Path.Combine(dir, tag + "_braises.png"));
+                }
+                // Échappement : départ arrêté, vu de derrière, bas.
+                var rb = t.GetComponent<Rigidbody>();
+                if (rb != null)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    var p0 = t.position;
+                    for (var i = 0; i < 8; i++) { rb.linearVelocity = t.forward * (2f + i * 1.2f); yield return new WaitForSecondsRealtime(0.1f); }
+                    cam.transform.position = t.position - t.forward * 3.2f + t.right * 1.4f + Vector3.up * 0.7f;
+                    cam.transform.rotation = Quaternion.LookRotation(t.position - t.forward * 2.2f + Vector3.up * 0.4f - cam.transform.position);
+                    yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_echappement.png"));
+                }
+                // Oiseaux en vue de conduite : retour à la caméra de poursuite.
+                if (chase != null) chase.enabled = true;
+                yield return new WaitForSecondsRealtime(1.2f);
+                cam.transform.rotation = Quaternion.Euler(-4f, cam.transform.eulerAngles.y, 0f);
+                yield return null;
+                Shoot(cam, Path.Combine(dir, tag + "_oiseaux.png"));
+                if (chase != null) chase.enabled = false;
             }
             // TAXI_VITRINE=1 : prise du trafic de près (minibus, taxi, berline, mototaxi alignés devant le taxi), à la volée.
             if (System.Environment.GetEnvironmentVariable("TAXI_VITRINE") == "1")

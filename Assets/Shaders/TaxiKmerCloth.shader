@@ -6,7 +6,7 @@ Shader "TaxiKmer/Cloth"
     {
         _BaseMap ("Texture", 2D) = "white" {}
         _BaseColor ("Teinte", Color) = (1,1,1,1)
-        _Flutter ("Amplitude de l'ondulation (m)", Float) = 0.05
+        _Flutter ("Amplitude de l'ondulation (m)", Float) = 0.09
     }
     SubShader
     {

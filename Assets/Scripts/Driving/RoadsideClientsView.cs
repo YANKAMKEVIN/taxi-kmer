@@ -112,7 +112,7 @@ namespace TaxiKmer.Driving
                 // Il lève le bras et l'agite tant qu'il appelle (pas une fois accepté : il attend, bras baissé).
                 var waving = c.Calling && !accepted && showBubbles;
                 if (person.Arm.gameObject.activeSelf != waving) person.Arm.gameObject.SetActive(waving);
-                if (waving) person.Arm.localRotation = Quaternion.Euler(0f, 0f, 168f + 16f * Mathf.Sin(Time.time * 9f + person.Root.GetHashCode()));
+                if (waving) person.Arm.localRotation = Quaternion.Euler(0f, 0f, -(32f + 18f * Mathf.Sin(Time.time * 9f + person.Root.GetHashCode())));  // le bras part vers le haut, penché vers l'extérieur, et s'agite
             }
             if (!showBubbles) _calling.Clear(); // menu ou pause : aucune bulle par-dessus
             // Le plus proche d'abord : sa bulle reste à sa place, les suivantes montent si elles la chevauchent.
