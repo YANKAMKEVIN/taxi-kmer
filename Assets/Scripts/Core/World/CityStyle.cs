@@ -7,6 +7,13 @@ namespace TaxiKmer.Core.World
     /// Emplacements de matériau du monde habillé (un sous-maillage par emplacement dans chaque bloc). L'ordre est celui des
     /// matériaux chargés par l'affichage (World/CityMaterials) : ne pas renuméroter sans lui.
     /// </summary>
+    /// <summary>Calques Unity réservés par le monde (numéros libres du projet, sans nom dans l'éditeur).</summary>
+    public static class WorldLayers
+    {
+        /// <summary>Détails fins des façades : la caméra ne les dessine que jusqu'à la distance du niveau de qualité (QualityLevel.detailDistance).</summary>
+        public const int FineDetail = 30;
+    }
+
     public enum CitySlot
     {
         RoadPaved = 0,

@@ -30,7 +30,12 @@ namespace TaxiKmer.Driving
         public string DressKey, SilKey;
         public bool HasArms;
         public MeshFilter SilFilter;
+        /// <summary>Maillage fusionné complet, et vrai quand c'est sa version simplifiée (très loin) qui est affichée.</summary>
+        public Mesh SilMesh;
+        public bool Distant;
         public MeshRenderer SilRenderer;
+        /// <summary>Nom d'une pose figée (« assis ») : la silhouette fusionnée garde alors la pose courante au lieu de la pose debout.</summary>
+        public string PoseKey;
         public Transform Shadow;
         public bool ShadowHidden;
     }
@@ -128,46 +133,37 @@ namespace TaxiKmer.Driving
         /// <summary>Distance (m) au-delà de laquelle le disque d'ombre de contact n'est plus dessiné.</summary>
         public const float ShadowMeters = 25f;
 
-        private const int PaletteSize = 64;
-        private static Texture2D _palette;
-        private static readonly List<Color32> PaletteColors = new List<Color32>();
-        private static Material _atlas;
         private static readonly Dictionary<string, Mesh> Silhouettes = new Dictionary<string, Mesh>();
+        private static readonly Dictionary<Mesh, Mesh> DistantSilhouettes = new Dictionary<Mesh, Mesh>();
+        /// <summary>Distance (m) au-delà de laquelle la silhouette fusionnée passe à un maillage simplifié (cases de <see cref="DistantCell"/> m) ; retour sous <see cref="DistantBackMeters"/>.</summary>
+        public const float DistantMeters = 60f, DistantBackMeters = 54f, DistantCell = 0.06f;
 
-        private static int PaletteCell(Color c)
+        /// <summary>
+        /// Silhouette fusionnée très lointaine : maillage simplifié (sommets regroupés), construit une fois par habillage.
+        /// Sans effet sur une silhouette en pièces. <paramref name="sqrMeters"/> : distance au carré à la caméra.
+        /// </summary>
+        public static void SetDistance(PersonParts p, float sqrMeters)
         {
-            if (_palette == null)
-            {
-                _palette = new Texture2D(PaletteSize, 1, TextureFormat.RGBA32, false, false) { name = "Palette des silhouettes", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-                var clear = new Color32[PaletteSize]; _palette.SetPixels32(clear); _palette.Apply(false);
-            }
-            Color32 c32 = c;
-            for (var i = 0; i < PaletteColors.Count; i++) if (PaletteColors[i].Equals(c32)) return i;
-            if (PaletteColors.Count >= PaletteSize) return PaletteColors.Count - 1;
-            PaletteColors.Add(c32);
-            _palette.SetPixel(PaletteColors.Count - 1, 0, c32);
-            _palette.Apply(false);
-            return PaletteColors.Count - 1;
-        }
-
-        private static Material AtlasMaterial(Func<Color, Material> material)
-        {
-            if (_atlas != null) return _atlas;
-            _atlas = new Material(material(Color.white)) { name = "Silhouettes (palette)" };
-            _atlas.SetColor("_BaseColor", Color.white);
-            _atlas.SetTexture("_BaseMap", _palette != null ? _palette : (_palette = new Texture2D(PaletteSize, 1, TextureFormat.RGBA32, false, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }));
-            return _atlas;
+            if (!p.Far || p.SilFilter == null || p.SilMesh == null) return;
+            var distant = p.Distant ? sqrMeters > DistantBackMeters * DistantBackMeters : sqrMeters > DistantMeters * DistantMeters;
+            if (distant == p.Distant) return;
+            p.Distant = distant;
+            if (!distant) { p.SilFilter.sharedMesh = p.SilMesh; return; }
+            if (!DistantSilhouettes.TryGetValue(p.SilMesh, out var low) || low == null) DistantSilhouettes[p.SilMesh] = low = MeshSimplify.Cluster(p.SilMesh, DistantCell);
+            p.SilFilter.sharedMesh = low;
         }
 
         /// <summary>Fusionne toutes les pièces visibles de la silhouette (au repos) en un seul maillage à un seul matériau : la couleur de chaque pièce devient une case de la palette.</summary>
         private static void EnsureSilhouette(PersonParts p, Func<Color, Material> material)
         {
             if (p.SilKey == p.DressKey && p.SilFilter != null) return;
-            if (!Silhouettes.TryGetValue(p.DressKey, out var mesh))
+            var cacheKey = p.PoseKey == null ? p.DressKey : p.DressKey + "|" + p.PoseKey;
+            if (!Silhouettes.TryGetValue(cacheKey, out var mesh))
             {
                 var saved = new List<(Transform t, Quaternion q)>();
-                foreach (var t in new[] { p.LegL, p.LegR, p.ShinL, p.ShinR, p.ArmL, p.ArmR, p.ForeL, p.ForeR, p.BodyTransform })
-                    if (t != null) { saved.Add((t, t.localRotation)); t.localRotation = Quaternion.identity; }
+                if (p.PoseKey == null) // debout au repos ; avec une pose nommée (assis sur la moto), la pose courante est cuite telle quelle
+                    foreach (var t in new[] { p.LegL, p.LegR, p.ShinL, p.ShinR, p.ArmL, p.ArmR, p.ForeL, p.ForeR, p.BodyTransform })
+                        if (t != null) { saved.Add((t, t.localRotation)); t.localRotation = Quaternion.identity; }
                 var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
                 var toLocal = p.Root.transform.worldToLocalMatrix;
                 void Add(MeshRenderer r, MeshFilter f, GameObject gate)
@@ -180,7 +176,7 @@ namespace TaxiKmer.Driving
                     for (var sub = 0; sub < src.subMeshCount; sub++)
                     {
                         var color = mats[Mathf.Min(sub, mats.Length - 1)].GetColor("_BaseColor");
-                        var uv = new Vector2((PaletteCell(color) + 0.5f) / PaletteSize, 0.5f);
+                        var uv = PaletteAtlas.Uv(color);
                         var map = new Dictionary<int, int>();
                         foreach (var idx in src.GetTriangles(sub))
                         {
@@ -204,10 +200,10 @@ namespace TaxiKmer.Driving
                     Add(p.ForeRendererL, p.ForeFilterL, p.ArmL.gameObject); Add(p.ForeRendererR, p.ForeFilterR, p.ArmR.gameObject);
                 }
                 foreach (var (t, q) in saved) t.localRotation = q;
-                mesh = new Mesh { name = "Silhouette " + p.DressKey, indexFormat = verts.Count > 60000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+                mesh = new Mesh { name = "Silhouette " + cacheKey, indexFormat = verts.Count > 60000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                 mesh.SetVertices(verts); mesh.SetNormals(norms); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
                 mesh.RecalculateBounds();
-                Silhouettes[p.DressKey] = mesh;
+                Silhouettes[cacheKey] = mesh;
             }
             if (p.SilFilter == null)
             {
@@ -215,10 +211,12 @@ namespace TaxiKmer.Driving
                 go.transform.SetParent(p.Root.transform, false);
                 p.SilFilter = go.AddComponent<MeshFilter>();
                 p.SilRenderer = go.AddComponent<MeshRenderer>();
-                p.SilRenderer.sharedMaterial = AtlasMaterial(material);
+                p.SilRenderer.sharedMaterial = PaletteAtlas.Material(material);
                 p.SilRenderer.enabled = false;
             }
             p.SilFilter.sharedMesh = mesh;
+            p.SilMesh = mesh;
+            p.Distant = false;
             p.SilKey = p.DressKey;
         }
 

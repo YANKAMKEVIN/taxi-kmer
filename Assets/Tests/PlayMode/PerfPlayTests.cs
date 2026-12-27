@@ -33,6 +33,18 @@ namespace TaxiKmer.PlayModeTests
             SetRain(false);
             TaxiKmer.Core.World.PostFxSwitch.Mode = null;
             SetStatic("ForcedDry", false);
+            RestoreScale();
+        }
+
+        private static float s_scale = -1f, s_shadow = -1f;
+        // L'assemblage de tests ne référence pas URP : échelle de rendu de l'asset courant par réflexion.
+        private static System.Reflection.PropertyInfo ScaleProperty() => QualitySettings.renderPipeline.GetType().GetProperty("renderScale");
+        private static void RestoreScale()
+        {
+            if (s_shadow >= 0f) { QualitySettings.renderPipeline.GetType().GetProperty("shadowDistance").SetValue(QualitySettings.renderPipeline, s_shadow); s_shadow = -1f; }
+            if (s_scale < 0f) return;
+            ScaleProperty().SetValue(QualitySettings.renderPipeline, s_scale);
+            s_scale = -1f;
         }
 
         private static void SetStatic(string name, bool on)
@@ -55,8 +67,12 @@ namespace TaxiKmer.PlayModeTests
             var rain = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1";
             var sb = new StringBuilder();
             sb.AppendLine($"# {tag} ; pluie={rain} ; Mac, pas téléphone");
-            foreach (var level in (System.Environment.GetEnvironmentVariable("TAXI_NIVEAUX") ?? "Bas,Moyen,Haut").Split(','))
+            // TAXI_NIVEAUX : liste de niveaux, chacun avec un mode d'effets facultatif (« Moyen:none ») ; un niveau peut être répété
+            // (« Moyen,Moyen,Moyen » = trois séries dans le même lancement, donc dans les mêmes conditions de charge du Mac).
+            foreach (var spec in (System.Environment.GetEnvironmentVariable("TAXI_NIVEAUX") ?? "Bas,Moyen,Haut").Split(','))
             {
+                var level = spec.Split(':')[0];
+                var postMode = spec.Contains(":") && spec.Split(':')[1] != "" ? spec.Split(':')[1] : System.Environment.GetEnvironmentVariable("TAXI_POST_MODE");
                 var cfg = QualityView.LoadConfig();
                 var gameLevel = System.Array.FindIndex(cfg.levels, l => l.name == level);
                 Assert.GreaterOrEqual(gameLevel, 0, "niveau " + level);
@@ -64,7 +80,7 @@ namespace TaxiKmer.PlayModeTests
                 SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-perf-" + System.Guid.NewGuid());
                 StreetView.TitleDone = true;
                 SetRain(rain);
-                TaxiKmer.Core.World.PostFxSwitch.Mode = System.Environment.GetEnvironmentVariable("TAXI_POST_MODE");
+                TaxiKmer.Core.World.PostFxSwitch.Mode = postMode;
                 SetStatic("ForcedDry", !rain);
                 SceneManager.LoadScene("Monde");
                 yield return null;
@@ -73,15 +89,57 @@ namespace TaxiKmer.PlayModeTests
                 view.gameObject.AddComponent<Autopilot>();
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 1000; // sans limite : on mesure le coût, pas la cadence visée
+                // Expérience facultative (3e champ, « Moyen::Objets de rue+ombres ») : objets désactivés par leur nom, « ombres » (soleil sans
+                // ombres portées), « particules » (systèmes arrêtés) : pour attribuer le coût, jamais pour une mesure de référence.
+                var exp = spec.Split(':').Length > 2 ? spec.Split(':')[2] : "";
+                foreach (var what in exp.Split('+'))
+                {
+                    if (what == "") continue;
+                    if (what == "ombres") { foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) l.shadows = LightShadows.None; continue; }
+                    if (what == "echelle") // rendu à 40 % de la résolution : si le temps chute, le coût est dans les pixels (remis en fin de série)
+                    {
+                        if (s_scale < 0f) s_scale = (float)ScaleProperty().GetValue(QualitySettings.renderPipeline);
+                        ScaleProperty().SetValue(QualitySettings.renderPipeline, 0.4f); continue;
+                    }
+                    if (what.StartsWith("so=")) // ce groupe ne projette plus d'ombre
+                    {
+                        var g = GameObject.Find(what.Substring(3));
+                        if (g != null) foreach (var r in g.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                        else sb.AppendLine($"[{spec}] objet introuvable : {what}");
+                        continue;
+                    }
+                    if (what.StartsWith("sd=")) // distance des ombres (m), remise en fin de série
+                    {
+                        var prop = QualitySettings.renderPipeline.GetType().GetProperty("shadowDistance");
+                        if (s_shadow < 0f) s_shadow = (float)prop.GetValue(QualitySettings.renderPipeline);
+                        prop.SetValue(QualitySettings.renderPipeline, float.Parse(what.Substring(3), System.Globalization.CultureInfo.InvariantCulture)); continue;
+                    }
+                    if (what == "trafic" || what == "trafic-foule") // véhicules et piétons (et la foule) retirés de l'image
+                    {
+                        var tv = Object.FindFirstObjectByType<TrafficView>();
+                        tv.enabled = false;
+                        foreach (Transform child in tv.transform)
+                            if (child.GetComponent<TrafficVehicleMarker>() != null || child.GetComponent<PedestrianMarker>() != null || (what == "trafic-foule" && child.name == "Foule")) child.gameObject.SetActive(false);
+                        continue;
+                    }
+                    if (what == "particules") { foreach (var ps in Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)) ps.gameObject.SetActive(false); continue; }
+                    var target = GameObject.Find(what);
+                    if (target != null) target.SetActive(false); else sb.AppendLine($"[{spec}] objet introuvable : {what}");
+                }
                 yield return new WaitForSeconds(8f);
                 var visGroups = new Dictionary<string, long>(); var visSamples = 0;
-                var dt = new List<float>(); var vis = new List<long>(); var tr = new List<long>(); var parts = new List<int>();
+                var detail = System.Environment.GetEnvironmentVariable("TAXI_DETAIL") == "1"; // recensement fin : « objet < parent », 60 premiers
+                var dt = new List<float>(); var renders = new List<float>(); var subs = new List<long>(); var subGroups = new Dictionary<string, long>(); var vis = new List<long>(); var tr = new List<long>(); var parts = new List<int>();
                 var rt = new RenderTexture(1280, 720, 24);
                 var px = new Texture2D(1, 1);
                 var sw = new System.Diagnostics.Stopwatch();
                 var t0 = Time.realtimeSinceStartup;
                 var systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
                 var frame = 0;
+                // Compteurs du moteur (s'ils répondent en mode lot) : appels de dessin, changements de passe, lots, triangles et sommets réels.
+                var counters = new[] { "Draw Calls Count", "SetPass Calls Count", "Batches Count", "Triangles Count", "Vertices Count", "Shadow Casters Count" };
+                var recs = counters.Select(c => Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, c)).ToArray();
+                var recSum = new double[recs.Length]; var recN = 0;
                 while (Time.realtimeSinceStartup - t0 < 60f)
                 {
                     yield return null;
@@ -102,30 +160,40 @@ namespace TaxiKmer.PlayModeTests
                         render = (float)sw.Elapsed.TotalMilliseconds;
                     }
                     dt.Add(Time.unscaledDeltaTime * 1000f + render);
+                    for (var ri = 0; ri < recs.Length; ri++) recSum[ri] += recs[ri].Valid ? recs[ri].LastValue : 0; recN++;
+                    renders.Add(render);
                     if (frame % 30 == 0)
                     {
                         systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
-                        long n = 0, ntri = 0;
+                        long n = 0, ntri = 0, nsub = 0;
                         foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                         {
                             if (!r.isVisible) continue;
                             var mf = r.GetComponent<MeshFilter>();
                             if (mf == null || mf.sharedMesh == null) continue;
                             var gname = new string(r.gameObject.name.Where(c => !char.IsDigit(c)).ToArray()).Trim();
+                            if (detail && r.transform.parent != null) gname += " < " + new string(r.transform.parent.name.Where(c => !char.IsDigit(c)).ToArray()).Trim();
                             visGroups[gname] = visGroups.TryGetValue(gname, out var gv) ? gv + 1 : 1;
+                            // Sous-maillages dessinés (un par matériau) : plus proche du nombre d'appels de dessin que le nombre d'objets.
+                            var sm = System.Math.Min(mf.sharedMesh.subMeshCount, r.sharedMaterials.Length); nsub += sm;
+                            var parent = r.transform.parent != null ? new string(r.transform.parent.name.Where(c => !char.IsDigit(c)).ToArray()).Trim() : "(racine)";
+                            subGroups[parent] = subGroups.TryGetValue(parent, out var sg) ? sg + sm : sm;
                             n++; for (var i = 0; i < mf.sharedMesh.subMeshCount; i++) ntri += mf.sharedMesh.GetIndexCount(i) / 3;
                         }
-                        vis.Add(n); tr.Add(ntri); visSamples++;
+                        vis.Add(n); tr.Add(ntri); subs.Add(nsub); visSamples++;
                         var pc = 0; foreach (var s in systems) if (s != null) pc += s.particleCount;
                         parts.Add(pc);
                     }
                 }
+                RestoreScale();
                 Object.Destroy(rt);
                 dt.Sort();
-                double Mean(IEnumerable<long> v) => v.Count() == 0 ? 0 : v.Average();
-                sb.AppendLine($"[{level}] images={dt.Count} ms_moy={dt.Average():0.00} ms_p95={dt[(int)(dt.Count * 0.95)]:0.00} " +
-                    $"objets_visibles_moy={vis.Average():0} tris_visibles_moy={tr.Average():0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
-                sb.AppendLine($"[{level}] visibles par nom (moyenne par image) : " + string.Join(" ; ", visGroups.OrderByDescending(kv => kv.Value).Take(14).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
+                sb.AppendLine($"[{spec}] images={dt.Count} ms_moy={dt.Average():0.00} ms_p95={dt[(int)(dt.Count * 0.95)]:0.00} rendu_seul_moy={renders.Average():0.00} " +
+                    $"objets_visibles_moy={vis.Average():0} sous_maillages_visibles_moy={subs.Average():0} tris_visibles_moy={tr.Average():0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
+                sb.AppendLine($"[{level}] visibles par nom (moyenne par image) : " + string.Join(" ; ", visGroups.OrderByDescending(kv => kv.Value).Take(detail ? 60 : 14).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
+                sb.AppendLine($"[{spec}] sous-maillages visibles par parent (moyenne par image) : " + string.Join(" ; ", subGroups.OrderByDescending(kv => kv.Value).Take(16).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
+                sb.AppendLine($"[{level}] compteurs du moteur (moyenne par image) : " + string.Join(" ; ", counters.Select((c, ri) => $"{c}={(recs[ri].Valid ? (recSum[ri] / System.Math.Max(1, recN)).ToString("0") : "indisponible")}")));
+                foreach (var rec in recs) rec.Dispose();
                 // Plus gros groupes de triangles de la scène (géométrie active, à l'instant de la mesure).
                 var groups = new Dictionary<string, long>();
                 long total = 0;

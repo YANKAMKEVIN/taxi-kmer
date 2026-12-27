@@ -34,6 +34,26 @@ namespace TaxiKmer.Core.Tests
         }
 
         [Test]
+        public void Facade_FineDetails_GoToTheirOwnSet_AndNothingIsLost()
+        {
+            // Lot 13 : appuis, embrasures, grilles, volets, climatiseurs et garde-corps vont dans un maillage à part (dessiné de près).
+            var c = new CityStyleConfig();
+            var s = new BuildingStyle { Levels = 3, Wall = 1, Roof = RoofKind.Concrete, Detailed = true, Window = 3, Sign = 2, Door = 5 };
+            var whole = new MeshSet();
+            FacadeBuilder.Build(whole, Square, s, c, (x, z, nx, nz) => true);
+            var shell = new MeshSet(); var fine = new MeshSet();
+            FacadeBuilder.Build(shell, Square, s, c, (x, z, nx, nz) => true, fine);
+            int Total(MeshSet set) => set.Slots.Sum(kv => kv.Value.TriangleCount);
+            Assert.AreEqual(Total(whole), Total(shell) + Total(fine), "Les mêmes triangles, répartis en deux maillages");
+            Assert.Greater(Total(fine), Total(whole) / 4, "Les détails fins pèsent lourd : c'est ce qu'on ne dessine plus au loin");
+            Assert.Greater(fine[CitySlot.Lamp].TriangleCount, 0, "Barreaux des grilles et des garde-corps");
+            Assert.AreEqual(whole.Get((int)CitySlot.Wall0 + 1).TriangleCount, shell.Get((int)CitySlot.Wall0 + 1).TriangleCount, "Les murs restent dans le gros œuvre");
+            Assert.AreEqual(whole[CitySlot.Windows].TriangleCount, shell[CitySlot.Windows].TriangleCount, "Les fenêtres (images) restent visibles de loin");
+            Assert.AreEqual(0, fine[CitySlot.Windows].TriangleCount);
+            foreach (var kv in fine.Slots) Assert.AreEqual(kv.Value.Vertices.Count, kv.Value.Uvs.Count, $"UV ({kv.Key})");
+        }
+
+        [Test]
         public void Facade_TinGable_Detailed_HasFasciaBoards()
         {
             var c = new CityStyleConfig();

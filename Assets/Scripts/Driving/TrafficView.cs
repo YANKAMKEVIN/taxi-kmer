@@ -53,7 +53,11 @@ namespace TaxiKmer.Driving
             public Renderer Paint;
             /// <summary>Rang de la peinture (et du bandeau de couleur, -1 s'il n'y en a pas) parmi les matériaux de la carrosserie.</summary>
             public int PaintIndex, StripeIndex = -1;
-            public Renderer Shirt;
+            /// <summary>Mototaxi : conducteur (rhabillé à la sortie de la réserve, puis fusionné en pose assise).</summary>
+            public PersonParts Driver, PassengerParts;
+            public int DriverLook;
+            /// <summary>Rendu lointain (un seul maillage) ; null si le modèle ne s'y prête pas.</summary>
+            public VehicleLod Lod;
             public VehicleKind Kind;
             /// <summary>Pivots de roue (berline modélisée) : tournent selon la vitesse.</summary>
             public List<Transform> Wheels;
@@ -155,6 +159,9 @@ namespace TaxiKmer.Driving
         private void SyncVehicles()
         {
             _seen.Clear();
+            var cam = Camera.main;
+            var hasCam = cam != null;
+            var camPos = hasCam ? cam.transform.position : Vector3.zero;
             foreach (var v in City.Traffic.Vehicles)
             {
                 _seen.Add(v.Id);
@@ -175,15 +182,25 @@ namespace TaxiKmer.Driving
                         if (body.StripeIndex >= 0) mats[body.StripeIndex] = MaterialFor(Stripes[v.Id % Stripes.Length]);
                         body.Paint.sharedMaterials = mats;
                     }
-                    if (body.Shirt != null)
-                    {
-                        var mats = body.Shirt.sharedMaterials; // peau, haut, bas, cheveux : on change le haut
-                        mats[1] = MaterialFor(Shirts[v.Id % Shirts.Length]);
-                        body.Shirt.sharedMaterials = mats;
-                    }
+                    body.Lod?.SyncMaterials();
+                    if (body.Driver != null) DressSeated(body.Driver, body.DriverLook, Shirts[v.Id % Shirts.Length]); // le haut change avec le véhicule
                 }
                 if (body.Passenger != null && body.Passenger.activeSelf != v.Passengers > 0) body.Passenger.SetActive(v.Passengers > 0);
-                if (body.Wheels != null && body.Wheels.Count > 0)
+                var far = false;
+                if (body.Driver != null && hasCam)
+                {
+                    float rx = v.X - camPos.x, rz = v.Z - camPos.z;
+                    var rsq = ForcedLod.HasValue ? 0f : rx * rx + rz * rz;
+                    PeopleMeshes.SetDistance(body.Driver, rsq);
+                    if (body.PassengerParts != null) PeopleMeshes.SetDistance(body.PassengerParts, rsq);
+                }
+                if (body.Lod != null && hasCam)
+                {
+                    float ddx = v.X - camPos.x, ddz = v.Z - camPos.z;
+                    if (ForcedLod.HasValue) { body.Lod.SetFar(ForcedLod.Value); if (body.Lod.Distant) body.Lod.SetDistant(false); } else body.Lod.SetDistance(ddx * ddx + ddz * ddz);
+                    far = body.Lod.Far;
+                }
+                if (!far && body.Wheels != null && body.Wheels.Count > 0) // roues lointaines : fondues dans le rendu unique, elles ne tournent plus
                 {
                     body.SpinDegrees = Mathf.Repeat(body.SpinDegrees + v.Speed * Time.deltaTime / VehicleModels.WheelRadius * Mathf.Rad2Deg, 360f);
                     var spin = Quaternion.Euler(body.SpinDegrees, 0f, 0f);
@@ -271,6 +288,10 @@ namespace TaxiKmer.Driving
             return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels, PaintIndex = Mathf.Max(0, asset.IndexOf("Paint")), StripeIndex = asset.IndexOf("Stripe") };
         }
 
+        /// <summary>Rendu lointain du véhicule (carrosserie + roues + décor en un seul maillage), partagé par type.</summary>
+        private void AttachLod(Body body, string key, string[] bodyMaterialNames, MeshRenderer decor) =>
+            body.Lod = VehicleLod.Attach(body.Root.transform, key, body.Paint as MeshRenderer, bodyMaterialNames, body.Wheels, decor, _materialFor ??= MaterialFor);
+
         private const string MinibusPath = "Models/Vehicles/minibus", MotoPath = "Models/Vehicles/moto";
 
         /// <summary>Minibus (« clando ») : fourgon blanc à bandeau de couleur, vitres teintées, galerie de toit. Origine au sol, avant = +z.</summary>
@@ -280,7 +301,8 @@ namespace TaxiKmer.Driving
             if (!asset.Available) return BuildCar(VehicleKind.Car);
             var body = BuildModelled(asset, "Minibus", VehicleKind.Minibus,
                 new[] { (-0.81f, 1.55f), (0.81f, 1.55f), (-0.81f, -1.7f), (0.81f, -1.7f) }, 0.34f);
-            Decorate(body.Root.transform, 5.32f, 1.9f, false, _decorated++);
+            var decor = Decorate(body.Root.transform, 5.32f, 1.9f, false, _decorated++);
+            AttachLod(body, "minibus", asset.BodyMaterials, decor);
             AddKinematicBox(body.Root, new Vector3(0f, 1.1f, 0f), new Vector3(1.9f, 2.0f, 5.3f));
             GroundShadow.Add(body.Root.transform, 1.3f, 3.3f);
             return body;
@@ -328,10 +350,12 @@ namespace TaxiKmer.Driving
                 };
             }
             // Taxis de Yaoundé (photos de référence) : pas d'enseigne sur le toit, mais baguette sombre et pastille numérotée.
-            Decorate(root.transform, VehicleModels.Available ? 4.5f : 4.3f, 1.74f, kind == VehicleKind.Taxi, _decorated++);
+            var decor = Decorate(root.transform, VehicleModels.Available ? 4.5f : 4.3f, 1.74f, kind == VehicleKind.Taxi, _decorated++);
             AddKinematicBox(root, new Vector3(0f, 0.75f, 0f), new Vector3(1.74f, 1.3f, 4.3f));
             GroundShadow.Add(root.transform, 1.15f, 2.75f);
-            return new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels, PaintIndex = VehicleModels.Available ? Mathf.Max(0, System.Array.IndexOf(VehicleModels.BodyMaterialNames, "Paint")) : 0 };
+            var car = new Body { Root = root, Paint = paint, Kind = kind, Wheels = wheels, PaintIndex = VehicleModels.Available ? Mathf.Max(0, System.Array.IndexOf(VehicleModels.BodyMaterialNames, "Paint")) : 0 };
+            if (VehicleModels.Available) AttachLod(car, kind == VehicleKind.Taxi ? "taxi" : "voiture", VehicleModels.BodyMaterialNames, decor);
+            return car;
         }
 
         /// <summary>Mototaxi : moto sombre, conducteur assis (chemise de couleur). Origine au sol, avant = +z.</summary>
@@ -344,6 +368,7 @@ namespace TaxiKmer.Driving
             {
                 moto = BuildModelled(asset, "Mototaxi", VehicleKind.Moto, new[] { (0f, 0.64f), (0f, -0.64f) }, 0.3f);
                 root = moto.Root;
+                AttachLod(moto, "moto", asset.BodyMaterials, null);
                 GroundShadow.Add(root.transform, 0.75f, 1.7f);
             }
             else
@@ -360,24 +385,37 @@ namespace TaxiKmer.Driving
             }
             // Conducteur et passager assis : silhouettes habillées, jambes repliées vers l'avant.
             var driver = Seated(root.transform, "Conducteur", asset.Available ? -0.2f : -0.05f, _decorated++);
-            var shirt = driver.Body;
             var passengerParts = Seated(root.transform, "Passager", asset.Available ? -0.62f : -0.55f, _decorated++);
             var passenger = passengerParts.Root;
             passenger.SetActive(false);
             AddKinematicBox(root, new Vector3(0f, 0.8f, 0f), new Vector3(0.6f, 1.6f, 2f));
-            if (moto != null) { moto.Shirt = shirt; moto.Passenger = passenger; return moto; }
-            return new Body { Root = root, Shirt = shirt, Kind = VehicleKind.Moto, Passenger = passenger };
+            moto ??= new Body { Root = root, Kind = VehicleKind.Moto };
+            moto.Driver = driver; moto.DriverLook = _decorated - 2; moto.Passenger = passenger; moto.PassengerParts = passengerParts;
+            return moto;
         }
 
         /// <summary>Personne assise sur la moto : bassin sur la selle, jambes à l'horizontale vers l'avant.</summary>
         private PersonParts Seated(Transform parent, string name, float z, int look)
         {
             var p = PeopleMeshes.Build(parent, name);
-            PeopleMeshes.Dress(p, 1, look * 3 + 1, Shirts[look % Shirts.Length], _materialFor ??= MaterialFor); // pas de pagne sur la moto
             p.Root.transform.localPosition = new Vector3(0f, (VehicleAsset.Get(MotoPath).Available ? 0.93f : 0.85f) - Core.World.PersonBuilder.HipHeight, z);
-            p.LegL.localRotation = p.LegR.localRotation = Quaternion.Euler(VehicleAsset.Get(MotoPath).Available ? -50f : -75f, 0f, 0f);
-            if (p.ShinL != null && p.ShinL.gameObject.activeSelf) p.ShinL.localRotation = p.ShinR.localRotation = Quaternion.Euler(70f, 0f, 0f); // genoux pliés sur la selle
+            DressSeated(p, look, Shirts[look % Shirts.Length]);
+            _riders.Add(p);
             return p;
+        }
+
+        /// <summary>
+        /// Habille une personne assise sur la moto, la met en pose (jambes repliées) puis la fusionne en un seul maillage : elle ne
+        /// bouge jamais, donc la fusion vaut à toute distance (9 rendus → 1, même géométrie, mêmes couleurs).
+        /// </summary>
+        private void DressSeated(PersonParts p, int look, Color shirt)
+        {
+            PeopleMeshes.Dress(p, 1, look * 3 + 1, shirt, _materialFor ??= MaterialFor); // pas de pagne sur la moto
+            var modelled = VehicleAsset.Get(MotoPath).Available;
+            p.LegL.localRotation = p.LegR.localRotation = Quaternion.Euler(modelled ? -50f : -75f, 0f, 0f);
+            if (p.ShinL != null && p.ShinL.gameObject.activeSelf) p.ShinL.localRotation = p.ShinR.localRotation = Quaternion.Euler(70f, 0f, 0f); // genoux pliés sur la selle
+            p.PoseKey = modelled ? "assis" : "assis-blocs";
+            PeopleMeshes.SetFar(p, true, _materialFor ??= MaterialFor);
         }
 
         private static void AddKinematicBox(GameObject root, Vector3 center, Vector3 size)
@@ -396,12 +434,16 @@ namespace TaxiKmer.Driving
         /// orange devant et derrière pour toutes les voitures ; pour un taxi, baguette sombre sur les flancs et pastille
         /// bleu et blanc (son numéro) sur les portières avant. Origine du véhicule au sol, avant = +z.
         /// </summary>
-        public void Decorate(Transform root, float length, float width, bool taxi, int seed)
+        public MeshRenderer Decorate(Transform root0, float length, float width, bool taxi, int seed)
         {
+            // Toutes les pièces sous un même objet « Décor », fusionnées à la fin en un seul maillage (un seul rendu par véhicule).
+            var root = new GameObject("Décor").transform;
+            root.SetParent(root0, false);
+            var key = $"{length:0.00}|{width:0.00}|{(taxi ? 1 : 0)}";
             foreach (var end in new[] { -1f, 1f })
                 Part(root, PrimitiveType.Cube, new Vector3(0f, 0.52f, end * (length / 2f + 0.1f)), new Vector3(0.36f, 0.11f, 0.02f), PlateOrange) // sur le pare-chocs
                     .shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            if (!taxi) return;
+            if (!taxi) return VehicleLod.MergeDecor(root, key, _materialFor ??= MaterialFor);
             foreach (var side in new[] { -1f, 1f })
             {
                 var x = side * (width / 2f + 0.006f);
@@ -415,6 +457,7 @@ namespace TaxiKmer.Driving
                 inner.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                 inner.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+            return VehicleLod.MergeDecor(root, key, _materialFor ??= MaterialFor);
         }
 
         // ---------- Foule des marchés et carrefours ----------
@@ -439,6 +482,24 @@ namespace TaxiKmer.Driving
         }
 
         private readonly List<PersonParts> _crowd = new List<PersonParts>();
+        private readonly List<PersonParts> _riders = new List<PersonParts>();
+
+        /// <summary>
+        /// Mise au point et planches de comparaison : force toutes les fusions (vrai) ou toutes les pièces détaillées (faux), quelle que
+        /// soit la distance ; null = comportement du jeu.
+        /// </summary>
+        public bool? ForcedLod
+        {
+            get => _forcedLod;
+            set
+            {
+                _forcedLod = value;
+                // Foule et passagers de moto : fusionnés en permanence dans le jeu.
+                foreach (var p in _crowd) { PeopleMeshes.SetDistance(p, 0f); PeopleMeshes.SetFar(p, value ?? true, _materialFor ??= MaterialFor); }
+                foreach (var p in _riders) PeopleMeshes.SetFar(p, value ?? true, _materialFor ??= MaterialFor);
+            }
+        }
+        private bool? _forcedLod;
         private int _lodTick;
 
         /// <summary>Foule immobile : le disque d'ombre des silhouettes lointaines n'est plus dessiné (revérifié toutes les 20 images).</summary>
@@ -453,6 +514,7 @@ namespace TaxiKmer.Driving
             {
                 var d = person.Root.transform.position - camPos; d.y = 0f;
                 PeopleMeshes.SetShadowFar(person, d.sqrMagnitude > shadowSqr);
+                PeopleMeshes.SetDistance(person, ForcedLod.HasValue ? 0f : d.sqrMagnitude);
             }
         }
 
@@ -480,8 +542,9 @@ namespace TaxiKmer.Driving
                 var face = new Vector3(p.FaceX, 0f, p.FaceZ);
                 var at = new Vector3(p.X, 0f, p.Z);
                 var dsq = (at - camPos).sqrMagnitude;
-                PeopleMeshes.SetFar(body.Person, cam != null && dsq > farSqr, _materialFor ??= MaterialFor);
+                PeopleMeshes.SetFar(body.Person, ForcedLod ?? (cam != null && dsq > farSqr), _materialFor ??= MaterialFor);
                 PeopleMeshes.SetShadowFar(body.Person, cam != null && dsq > shadowSqr);
+                if (cam != null) PeopleMeshes.SetDistance(body.Person, ForcedLod.HasValue ? 0f : dsq);
                 PeopleMeshes.Walk(body.Person, (at - body.Root.transform.position).magnitude, p.Speed);
                 body.Root.transform.SetPositionAndRotation(at,
                     face.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(face, Vector3.up) : body.Root.transform.rotation);

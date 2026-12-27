@@ -22,6 +22,8 @@ namespace TaxiKmer.Core.Quality
         public float fogEnd = 450f;
         /// <summary>Part du trafic et des piétons affichés (1 = densité des données ; moins au réglage bas).</summary>
         public float trafficScale = 1f;
+        /// <summary>Distance (m) au-delà de laquelle les détails fins des façades (grilles, garde-corps, appuis, climatiseurs) ne sont plus dessinés.</summary>
+        public float detailDistance = 110f;
     }
 
     /// <summary>Réglages de qualité (données : Assets/Resources/Data/quality.json).</summary>
@@ -40,9 +42,9 @@ namespace TaxiKmer.Core.Quality
         {
             return new[]
             {
-                new QualityLevel { name = "Bas", targetFrameRate = 30, drawDistance = 300f, fogStart = 100f, fogEnd = 300f, trafficScale = 0.6f },
+                new QualityLevel { name = "Bas", targetFrameRate = 30, drawDistance = 300f, fogStart = 100f, fogEnd = 300f, trafficScale = 0.6f, detailDistance = 80f },
                 new QualityLevel { name = "Moyen", targetFrameRate = 30, drawDistance = 450f, fogStart = 150f, fogEnd = 450f },
-                new QualityLevel { name = "Haut", targetFrameRate = 60, drawDistance = 600f, fogStart = 150f, fogEnd = 600f },
+                new QualityLevel { name = "Haut", targetFrameRate = 60, drawDistance = 600f, fogStart = 150f, fogEnd = 600f, detailDistance = 170f },
             };
         }
 

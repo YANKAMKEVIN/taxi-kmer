@@ -180,16 +180,19 @@ namespace TaxiKmer.Core.World
             Slab(m, ax, az, dx, dz, from + width, 0.14f, y + 0.16f, top, nx, nz, 0.12f);
         }
 
-        /// <summary>Balcon d'étage : dalle, garde-corps plein devant et aux deux bouts.</summary>
-        public static void Balcony(MeshSet set, float ax, float az, float dx, float dz, float center, float width, float y,
+        /// <summary>
+        /// Balcon d'étage : dalle (dans <paramref name="set"/>, visible de loin), garde-corps ajouré devant et aux deux bouts
+        /// (dans <paramref name="fine"/>, dessiné de près seulement).
+        /// </summary>
+        public static void Balcony(MeshSet set, MeshSet fine, float ax, float az, float dx, float dz, float center, float width, float y,
             float nx, float nz)
         {
             const float depth = 1.25f;
             var from = center - width / 2f;
             Slab(set[CitySlot.RoofConcrete], ax, az, dx, dz, from, width, y - 0.16f, y, nx, nz, depth, 0f, true);
             // Garde-corps ajouré : main courante et lisse basse en béton clair, barreaux fins en métal sombre.
-            var bar = set[CitySlot.Lamp];
-            var cap = set[CitySlot.RoofConcrete];
+            var bar = fine[CitySlot.Lamp];
+            var cap = fine[CitySlot.RoofConcrete];
             Slab(cap, ax, az, dx, dz, from, width, y + 0.9f, y + 0.97f, nx, nz, depth, depth - 0.1f, true);
             Slab(cap, ax, az, dx, dz, from, width, y, y + 0.12f, nx, nz, depth, depth - 0.08f, true);
             for (var b = 0.05f; b < width - 0.05f; b += 0.2f)

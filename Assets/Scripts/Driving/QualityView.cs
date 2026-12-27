@@ -84,7 +84,13 @@ namespace TaxiKmer.Driving
         private void ApplyCamera()
         {
             _camera = Camera.main;
-            if (_camera != null) _camera.farClipPlane = Current.drawDistance;
+            if (_camera == null) return;
+            _camera.farClipPlane = Current.drawDistance;
+            // Détails fins des façades (calque réservé) : dessinés seulement jusqu'à la distance du niveau, mesurée en rayon autour de la caméra.
+            var distances = new float[32];
+            distances[TaxiKmer.Core.World.WorldLayers.FineDetail] = Current.detailDistance;
+            _camera.layerCullDistances = distances;
+            _camera.layerCullSpherical = true;
         }
 
         /// <summary>Niveau suivant (Bas → Moyen → Haut → Bas), gardé pour les prochains lancements (bouton des réglages).</summary>

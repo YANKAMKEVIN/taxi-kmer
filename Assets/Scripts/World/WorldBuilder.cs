@@ -19,6 +19,8 @@ namespace TaxiKmer.World
         public Material buildingMaterial;
         public Material groundMaterial;
         public float chunkSize = 250f;
+        /// <summary>Taille (m) des cases des détails fins des façades : assez petites pour que la distance de dessin les retire au loin.</summary>
+        public float detailCellSize = 50f;
         public bool buildingColliders = true;
         [Tooltip("Muret central de la double voie (références photo : RN1 à Emana, séparateur béton).")]
         public float medianWidth = 0.5f;
@@ -58,6 +60,7 @@ namespace TaxiKmer.World
             // Monde habillé (planche d'ambiance v1) : un jeu de sous-maillages par bloc, un par matériau (CitySlot).
             var roads = new Dictionary<Vector2Int, MeshSet>();
             var buildings = new Dictionary<Vector2Int, MeshSet>();
+            var buildingDetails = new Dictionary<Vector2Int, MeshSet>(); // détails fins, par petites cases : dessinés de près seulement
             var medians = new Dictionary<Vector2Int, MeshSet>();
             var lamps = new Dictionary<Vector2Int, MeshSet>();
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
@@ -108,7 +111,8 @@ namespace TaxiKmer.World
                     if (s.HasFacade) s.HasFacade = (s.Facade = CityStyle.FacadeFor(style, s.Levels, bi)) >= 0;
                 }
                 if (s.Detailed) detailed++;
-                FacadeBuilder.Build(GetSet(buildings, Cell(b.xz[0], b.xz[1])), b.xz, s, style, FacesRoute);
+                FacadeBuilder.Build(GetSet(buildings, Cell(b.xz[0], b.xz[1])), b.xz, s, style, FacesRoute,
+                    GetSet(buildingDetails, new Vector2Int(Mathf.FloorToInt(b.xz[0] / detailCellSize), Mathf.FloorToInt(b.xz[1] / detailCellSize))));
             }
 
             // Murets centraux et lampadaires doubles (références photo de Kevin : RN1 en 2 × 2 voies).
@@ -126,12 +130,13 @@ namespace TaxiKmer.World
             var obstacles = BuildProps(data, props, sidewalks);
 
             var root = transform;
-            Emit(root, "Routes", roads, false);
+            Emit(root, "Routes", roads, false, NoShadow);
             Emit(root, "Murets centraux", medians, true);
             Emit(root, "Lampadaires", lamps, false);
             Emit(root, "Bâtiments", buildings, buildingColliders);
-            Emit(root, "Bas-côtés", props, false);
-            Emit(root, "Trottoirs", sidewalks, false); // sans collisionneur : la bordure ne bloque pas le taxi
+            Emit(root, "Détails des façades", buildingDetails, false, null, WorldLayers.FineDetail);
+            Emit(root, "Bas-côtés", props, false, RoadsideShadow);
+            Emit(root, "Trottoirs", sidewalks, false, NoShadow); // sans collisionneur : la bordure ne bloque pas le taxi
             AddObstacles(root, obstacles);
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -314,7 +319,7 @@ namespace TaxiKmer.World
             Emit(transform, "Mobilier de rue", plazaSets, false);
             var plazaGround = new Dictionary<Vector2Int, MeshSet>();
             foreach (var item in plaza.Items) StreetFurnitureBuilder.BuildGround(GetSet(plazaGround, Cell(item.X, item.Z)), item);
-            Emit(transform, "Sol de marché", plazaGround, false);
+            Emit(transform, "Sol de marché", plazaGround, false, NoShadow);
             CrowdSpots = plaza.Crowd;
             PlazaItems = plaza.Items;
             var grills = new List<Vector3>();
@@ -458,8 +463,18 @@ namespace TaxiKmer.World
             return m;
         }
 
-        /// <summary>Un objet par bloc : un maillage à sous-maillages (un par matériau), statique.</summary>
-        private void Emit(Transform root, string name, Dictionary<Vector2Int, MeshSet> chunks, bool collider)
+        /// <summary>Sols à plat (chaussée, trottoirs, sol de marché) : aucune ombre portée utile, donc hors de la passe d'ombres.</summary>
+        private static bool NoShadow(int slot) => false;
+
+        /// <summary>Bas-côtés : troncs, poteaux, étals et feuillages projettent ; touffes d'herbe et décalques au sol, non.</summary>
+        private static bool RoadsideShadow(int slot) => slot != (int)CitySlot.GrassCard && (slot < (int)CitySlot.Grime || slot > (int)CitySlot.Puddle);
+
+        /// <summary>
+        /// Un objet par bloc : un maillage à sous-maillages (un par matériau), statique. <paramref name="castsShadow"/> (par rang de
+        /// matériau) sépare ce qui projette une ombre de ce qui n'en projette pas : le second maillage reste hors de la passe d'ombres
+        /// (lot 13 : la passe d'ombres redessinait tout le monde fixe, sols et herbes compris).
+        /// </summary>
+        private void Emit(Transform root, string name, Dictionary<Vector2Int, MeshSet> chunks, bool collider, System.Func<int, bool> castsShadow = null, int layer = 0)
         {
             var group = new GameObject(name).transform;
             group.SetParent(root, false);
@@ -468,49 +483,54 @@ namespace TaxiKmer.World
             var materials = new List<Material>();
             var submeshes = new List<int[]>();
             foreach (var kv in chunks)
-            {
-                verts.Clear();
-                uvs.Clear();
-                materials.Clear();
-                submeshes.Clear();
-                foreach (var slot in kv.Value.Slots)
+                foreach (var casting in new[] { true, false })
                 {
-                    var data = slot.Value;
-                    if (data.Vertices.Count == 0) continue;
-                    var offset = verts.Count;
-                    for (var i = 0; i < data.Vertices.Count; i++)
+                    verts.Clear();
+                    uvs.Clear();
+                    materials.Clear();
+                    submeshes.Clear();
+                    foreach (var slot in kv.Value.Slots)
                     {
-                        var v = data.Vertices[i];
-                        verts.Add(new Vector3(v.X, v.Y, v.Z));
-                        var uv = data.Uvs[i];
-                        uvs.Add(new Vector2(uv.U, uv.V));
+                        var data = slot.Value;
+                        if (data.Vertices.Count == 0) continue;
+                        if ((castsShadow == null || castsShadow(slot.Key)) != casting) continue;
+                        var offset = verts.Count;
+                        for (var i = 0; i < data.Vertices.Count; i++)
+                        {
+                            var v = data.Vertices[i];
+                            verts.Add(new Vector3(v.X, v.Y, v.Z));
+                            var uv = data.Uvs[i];
+                            uvs.Add(new Vector2(uv.U, uv.V));
+                        }
+                        var tris = new int[data.Triangles.Count];
+                        for (var i = 0; i < tris.Length; i++) tris[i] = data.Triangles[i] + offset;
+                        submeshes.Add(tris);
+                        materials.Add(CityMaterials.Slot(slot.Key, Fallback((CitySlot)slot.Key)));
                     }
-                    var tris = new int[data.Triangles.Count];
-                    for (var i = 0; i < tris.Length; i++) tris[i] = data.Triangles[i] + offset;
-                    submeshes.Add(tris);
-                    materials.Add(CityMaterials.Slot(slot.Key, Fallback((CitySlot)slot.Key)));
-                }
-                if (verts.Count == 0) continue;
-                var mesh = new Mesh
-                {
-                    name = $"{name} {kv.Key.x},{kv.Key.y}",
-                    indexFormat = verts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16,
-                };
-                mesh.SetVertices(verts);
-                mesh.SetUVs(0, uvs);
-                mesh.subMeshCount = submeshes.Count;
-                for (var i = 0; i < submeshes.Count; i++) mesh.SetTriangles(submeshes[i], i);
-                mesh.RecalculateNormals();
-                mesh.RecalculateTangents(); // cartes de normales
-                mesh.RecalculateBounds();
+                    if (verts.Count == 0) continue;
+                    var mesh = new Mesh
+                    {
+                        name = $"{name} {kv.Key.x},{kv.Key.y}",
+                        indexFormat = verts.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                    };
+                    mesh.SetVertices(verts);
+                    mesh.SetUVs(0, uvs);
+                    mesh.subMeshCount = submeshes.Count;
+                    for (var i = 0; i < submeshes.Count; i++) mesh.SetTriangles(submeshes[i], i);
+                    mesh.RecalculateNormals();
+                    mesh.RecalculateTangents(); // cartes de normales
+                    mesh.RecalculateBounds();
 
-                var go = new GameObject(mesh.name);
-                go.transform.SetParent(group, false);
-                go.isStatic = true;
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterials = materials.ToArray();
-                if (collider) go.AddComponent<MeshCollider>().sharedMesh = mesh;
-            }
+                    var go = new GameObject(mesh.name);
+                    go.transform.SetParent(group, false);
+                    go.isStatic = true;
+                    go.layer = layer;
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var renderer = go.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterials = materials.ToArray();
+                    if (!casting) renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    if (collider) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                }
         }
 
         /// <summary>Matériau de secours (scène d'avant l'habillage) si celui de Resources/Art/Materials manque.</summary>

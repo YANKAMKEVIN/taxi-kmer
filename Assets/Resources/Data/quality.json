@@ -1,5 +1,5 @@
 {
-    "_note": "Réglages de qualité côté jeu (tâche 1.7, valeurs par défaut à ajuster sur téléphone). Ombres, résolution de rendu, HDR et anticrénelage : assets URP-{Bas,Moyen,Haut} (ProjectSetup). defaultLevel 0 = Bas, 1 = Moyen, 2 = Haut ; distances en mètres ; targetFrameRate = images par seconde visées ; trafficScale = part du trafic et des piétons (jalon 2). showFrameRate : images par seconde sur le bouton de qualité (coupé depuis l'interface B du 30/11 : infos de mise au point).",
+    "_note": "Réglages de qualité côté jeu (tâche 1.7, valeurs par défaut à ajuster sur téléphone). Ombres, résolution de rendu, HDR et anticrénelage : assets URP-{Bas,Moyen,Haut} (ProjectSetup). defaultLevel 0 = Bas, 1 = Moyen, 2 = Haut ; distances en mètres ; targetFrameRate = images par seconde visées ; trafficScale = part du trafic et des piétons (jalon 2) ; detailDistance = distance (m) au-delà de laquelle les détails fins des façades ne sont plus dessinés (lot 13). showFrameRate : images par seconde sur le bouton de qualité (coupé depuis l'interface B du 30/11 : infos de mise au point).",
     "defaultLevel": 1,
     "showFrameRate": false,
     "frameRateWindowSeconds": 1,
@@ -10,7 +10,8 @@
             "drawDistance": 300,
             "fogStart": 100,
             "fogEnd": 300,
-            "trafficScale": 0.6
+            "trafficScale": 0.6,
+            "detailDistance": 80
         },
         {
             "name": "Moyen",
@@ -18,7 +19,8 @@
             "drawDistance": 450,
             "fogStart": 150,
             "fogEnd": 450,
-            "trafficScale": 1
+            "trafficScale": 1,
+            "detailDistance": 110
         },
         {
             "name": "Haut",
@@ -26,7 +28,8 @@
             "drawDistance": 600,
             "fogStart": 150,
             "fogEnd": 600,
-            "trafficScale": 1
+            "trafficScale": 1,
+            "detailDistance": 170
         }
     ]
 }
