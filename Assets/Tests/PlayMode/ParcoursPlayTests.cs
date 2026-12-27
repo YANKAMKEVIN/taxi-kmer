@@ -36,6 +36,8 @@ namespace TaxiKmer.PlayModeTests
             Directory.CreateDirectory(_shots);
             foreach (var f in Directory.GetFiles(_shots, "*.png")) File.Delete(f);
             StreetView.TitleDone = false;
+            Time.captureDeltaTime = 0f;
+            Time.timeScale = 1f;
             PhoneResolution();
             PlayerPrefs.DeleteKey(ChaseCamera.PrefKey); // départ en vue extérieure
         }
@@ -78,6 +80,10 @@ namespace TaxiKmer.PlayModeTests
         public IEnumerator Parcours_UneJourneeComplete_PuisLeJourSuivant()
         {
             RainView.Forced = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1"; // journée sous la pluie : TAXI_PLUIE=1
+            // Pas de temps imposé : chaque image simule 1/30 s (× l'accélération), quelle que soit la charge de la machine.
+            // Sans cela, une machine lente donne de grands pas de simulation : le pilote conduit mal, s'accroche, finit en garde
+            // à vue, le taxi est saisi, le chauffeur renvoyé et le « jour suivant » repart au jour 1 (échec intermittent du lot 14).
+            Time.captureDeltaTime = StepSeconds;
             SceneManager.LoadScene("Monde");
             yield return Capture();
             yield return new WaitForSeconds(0.5f);
@@ -87,7 +93,7 @@ namespace TaxiKmer.PlayModeTests
 
             // Écran titre : « Commencer » (même touche que le bouton contextuel).
             BotInput.Press(KeyAction.Action);
-            for (var t = 0f; t < 3f && view.MenuFrozen; t += Time.unscaledDeltaTime) yield return Capture();
+            for (var i = 0; i < 90 && view.MenuFrozen; i++) yield return Capture();
             Assert.IsFalse(view.MenuFrozen, "L'écran titre se ferme avec « Commencer »");
             Shot("01_au_volant");
             yield return Capture();
@@ -100,28 +106,29 @@ namespace TaxiKmer.PlayModeTests
             // Conduite pendant une bonne partie de la journée (temps réel accéléré), puis fin de journée forcée.
             var driveUntilGameMinute = street.Shift.Clock.GameMinutes + 240;
             var realStart = Time.realtimeSinceStartup;
+            var frames = 0; // les délais du test se comptent en images simulées (30 par seconde), pas en secondes réelles
             var nextShot = 0f;
             var viewSwitched = false;
             var interiorUntil = 0f;
             ChaseCamera chase = null;
             var interiorShotAt = 0f;
-            while (!street.DayFinished && Time.realtimeSinceStartup - realStart < 420f)
+            while (!street.DayFinished && frames < 420 * 30)
             {
                 // À mi-parcours, la vue intérieure (bouton « vue ») : captures du tableau de bord, puis retour dehors.
-                if (!viewSwitched && Time.realtimeSinceStartup - realStart > 50f)
+                if (!viewSwitched && frames > 50 * 30)
                 {
                     viewSwitched = true;
                     chase = Object.FindFirstObjectByType<ChaseCamera>();
                     chase.Interior = true; // le bouton lui-même est vérifié par MondeScenePlayTests
-                    interiorShotAt = Time.realtimeSinceStartup + 3f; // une fois la caméra posée à la place du chauffeur
-                    interiorUntil = Time.realtimeSinceStartup + 40f;
+                    interiorShotAt = (frames * StepSeconds) + 3f; // une fois la caméra posée à la place du chauffeur
+                    interiorUntil = (frames * StepSeconds) + 40f;
                 }
-                if (interiorShotAt > 0f && Time.realtimeSinceStartup > interiorShotAt)
+                if (interiorShotAt > 0f && (frames * StepSeconds) > interiorShotAt)
                 {
                     Shot($"interieur_{street.Shift.Clock.Display}");
-                    interiorShotAt = interiorUntil - 2f > Time.realtimeSinceStartup + 5f ? interiorUntil - 2f : 0f;
+                    interiorShotAt = interiorUntil - 2f > (frames * StepSeconds) + 5f ? interiorUntil - 2f : 0f;
                 }
-                if (interiorUntil > 0f && Time.realtimeSinceStartup > interiorUntil)
+                if (interiorUntil > 0f && (frames * StepSeconds) > interiorUntil)
                 {
                     interiorUntil = 0f;
                     chase.Interior = false;
@@ -137,14 +144,15 @@ namespace TaxiKmer.PlayModeTests
                     pilot.Journal.Add("Fin de journée avancée par le test");
                 }
                 yield return Capture();
+                frames++;
             }
             Time.timeScale = 1f;
             _journal.AddRange(pilot.Journal);
             _journal.Add($"Fin de boucle : {street.Shift.Clock.Display} (minute {street.Shift.Clock.GameMinutes}, finie={street.Shift.Clock.IsOver}), " +
-                         $"bilan={street.DayFinished} (arrêté={street.Summary?.Arrested}), passagers={street.Shift.Cabin.PassengerCount}, temps réel {Time.realtimeSinceStartup - realStart:0} s");
+                         $"bilan={street.DayFinished} (arrêté={street.Summary?.Arrested}), passagers={street.Shift.Cabin.PassengerCount}, {frames} images simulées, temps réel {Time.realtimeSinceStartup - realStart:0} s");
             _journal.Insert(0, pilot.Summary());
             Debug.Log($"PARCOURS écran {Screen.width}x{Screen.height} " + _journal[0]);
-            Assert.IsTrue(street.DayFinished, "La journée se termine (bilan) en moins de 7 minutes réelles : " + _journal[0]);
+            Assert.IsTrue(street.DayFinished, "La journée se termine (bilan) en moins de 12 600 images simulées : " + _journal[0]);
             Assert.Greater(pilot.Boards, 0, "Au moins un client monté : " + _journal[0]);
             // La recette dépend de la conduite du pilote (accrochages, détours, refus de payer) : notée, pas exigée,
             // pour que le test reste stable. Ce qu'il garantit : la journée se joue d'un bout à l'autre sans erreur.
@@ -152,15 +160,18 @@ namespace TaxiKmer.PlayModeTests
             Object.Destroy(pilot);
 
             // Bilan, puis jour suivant.
-            for (var t = 0f; t < 3f && view.SummaryView == null; t += Time.deltaTime) yield return Capture();
+            for (var i = 0; i < 90 && view.SummaryView == null; i++) yield return Capture();
             Assert.IsNotNull(view.SummaryView, "Écran de bilan");
-            yield return new WaitForSeconds(6f); // animation du bilan
+            Debug.Log($"PARCOURS bilan : renvoyé={view.SummaryView.Fired}, arrêté={street.Summary?.Arrested}, saisi={street.Summary?.VehicleSeized}, jour={view.Save.Career.DayNumber}, images/s≈{1f / Time.unscaledDeltaTime:0}");
+            for (var i = 0; i < 600 && !view.SummaryView.RevealDone; i++) yield return null; // fin de l'animation du bilan
+            Assert.IsTrue(view.SummaryView.RevealDone, "L'animation du bilan se termine");
+            Assert.IsFalse(view.SummaryView.Fired, "Le pilote ne se fait pas renvoyer le premier jour : " + _journal[0]);
             Shot("90_bilan");
             yield return Capture();
             for (var i = 0; i < 6 && SceneManager.GetActiveScene().isLoaded && Object.FindFirstObjectByType<StreetView>() == view; i++)
             {
                 BotInput.Press(KeyAction.Action);
-                yield return new WaitForSeconds(1f);
+                for (var f = 0; f < 30; f++) yield return null;
             }
             var next = Object.FindFirstObjectByType<StreetView>();
             Assert.IsNotNull(next, "Le jour suivant recharge la scène");
@@ -172,6 +183,8 @@ namespace TaxiKmer.PlayModeTests
         }
 
         private string _pendingShot;
+        private const float StepSeconds = 1f / 30f;
+        private static readonly int SlowMs = int.TryParse(System.Environment.GetEnvironmentVariable("TAXI_LENT"), out var ms) ? ms : 0;
 
         /// <summary>Demande une capture ; elle est prise à la fin de l'image (<see cref="Capture"/>).</summary>
         private void Shot(string name)
@@ -189,6 +202,7 @@ namespace TaxiKmer.PlayModeTests
         /// </summary>
         private IEnumerator Capture()
         {
+            if (SlowMs > 0) System.Threading.Thread.Sleep(SlowMs); // machine chargée simulée : TAXI_LENT=<ms par image>
             if (_pendingShot != null)
             {
                 var path = _pendingShot;
