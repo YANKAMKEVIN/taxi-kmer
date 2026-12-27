@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mesure de coût (PerfPlayTests, catégorie Perf) sous le verrou Unity, son du Mac coupé.
 # Usage : tools/perf_mesure.sh <tag> [niveaux]     ex. tools/perf_mesure.sh e3 Moyen,Moyen,Moyen
-# Variables utiles : TAXI_PLUIE=1 (pluie forcée), TAXI_DETAIL=1 (recensement fin des objets visibles).
+# Variables utiles : TAXI_PLUIE=1 (pluie forcée), TAXI_DETAIL=1 (recensement fin des objets et des matériaux visibles),
+# TAXI_DUREE=25 (secondes par série, 60 par défaut : plus court pour les essais d'attribution).
 # Rapport : Logs/mesure/perf_<tag>.txt
 set -uo pipefail
 cd "$(dirname "$0")/.."

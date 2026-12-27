@@ -71,7 +71,7 @@ namespace TaxiKmer.Driving
             _material = new Material(source) { name = "Maillages fusionnés (palette)" };
             _material.SetColor("_BaseColor", Color.white);
             _material.SetTexture("_BaseMap", Texture);
-            return _material;
+            return TaxiKmer.World.RenderOrder.Apply(_material);
         }
     }
 }

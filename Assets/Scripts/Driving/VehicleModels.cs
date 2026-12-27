@@ -76,7 +76,7 @@ namespace TaxiKmer.Driving
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             Extra[name] = m;
-            return m;
+            return TaxiKmer.World.RenderOrder.Apply(m);
         }
 
         /// <summary>Rend un matériau brillant (peinture vernie, vitres qui reflètent le ciel) ; sans effet s'il n'a pas ces propriétés.</summary>
@@ -110,7 +110,7 @@ namespace TaxiKmer.Driving
             m = new Material(paint) { name = paint.name + (heavy ? " sale" : " poussière") };
             m.SetTexture("_BaseMap", tex);
             m.SetTextureOffset("_BaseMap", new Vector2(offset, 0f));
-            Dirtied[key] = m;
+            Dirtied[key] = TaxiKmer.World.RenderOrder.Apply(m);
             return m;
         }
 

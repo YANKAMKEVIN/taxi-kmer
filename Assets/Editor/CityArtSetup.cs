@@ -93,6 +93,7 @@ namespace TaxiKmer.EditorTools
                 EditorUtility.SetDirty(mat);
             }
             CardMaterials();
+            RenderOrderSetup.Run(); // une file de rendu par variante de shader
             AssetDatabase.SaveAssets();
             Debug.Log($"[TaxiKmer] Matériaux du monde : {Specs.Length} dans {Materials}.");
         }

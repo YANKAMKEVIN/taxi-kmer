@@ -45,6 +45,7 @@ namespace TaxiKmer.EditorTools
                 Num("SampleCount", light ? 2f : 1f);       // 2 = Low, 1 = Medium
                 Num("Source", 0f);                         // 0 = profondeur seule (pas de normales : moins coûteux)
                 Num("AOMethod", 1f);                       // 1 = bruit en gradient entrelacé
+                Num("AfterOpaque", 1f);                    // après les opaques : lit la profondeur déjà dessinée, sans redessiner tout le monde dans une passe de profondeur (lot 14 : 560 appels et 0,87 M de triangles de moins à Haut)
                 fso.ApplyModifiedPropertiesWithoutUndo();
 
             }

@@ -81,7 +81,7 @@ namespace TaxiKmer.Driving
             mesh.RecalculateBounds();
             wet.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = wet.AddComponent<MeshRenderer>();
-            _wetMaterial = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.03f, 0.05f, 0.09f, 0f), renderQueue = 2999 };
+            _wetMaterial = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.03f, 0.05f, 0.09f, 0f), renderQueue = 2997 }; // sa propre file, avant les décalques (2998, 2999) : pas d'entrelacement
             mr.sharedMaterial = _wetMaterial;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;

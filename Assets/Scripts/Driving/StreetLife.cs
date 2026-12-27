@@ -150,7 +150,8 @@ namespace TaxiKmer.Driving
             bodyMesh.vertices = new[] { new Vector3(0f, 0f, 0.38f), new Vector3(-0.07f, 0f, -0.05f), new Vector3(0.07f, 0f, -0.05f), new Vector3(0f, 0f, -0.34f), new Vector3(0f, 0.06f, 0.0f) };
             bodyMesh.triangles = new[] { 0, 2, 1, 1, 2, 3, 0, 1, 4, 0, 4, 2, 4, 1, 3, 4, 3, 2, 1, 2, 0, 3, 2, 1 };
             bodyMesh.RecalculateBounds();
-            var material = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.3f, 0.32f, 0.36f).linear };
+            // File propre aux oiseaux (après l'horizon, avant décalques et fumées) : ils ne s'entremêlent plus avec les particules.
+            var material = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.3f, 0.32f, 0.36f).linear, renderQueue = TaxiKmer.World.RenderOrder.Birds };
             for (var i = 0; i < count; i++)
             {
                 var bird = new GameObject("Oiseau " + i).transform;
