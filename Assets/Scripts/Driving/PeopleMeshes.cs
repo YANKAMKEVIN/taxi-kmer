@@ -24,6 +24,20 @@ namespace TaxiKmer.Driving
         public MeshFilter LegFilterL, LegFilterR;
         public MeshRenderer LegRendererL, LegRendererR;
         public float Phase;
+        /// <summary>Vrai quand la silhouette est loin : bras et avant-bras ne sont plus dessinés (voir <see cref="PeopleMeshes.SetFar"/>).</summary>
+        public bool Far;
+        /// <summary>Clé de l'habillage courant (corpulence, look, haut) ; la silhouette fusionnée est refaite quand elle diffère de <see cref="SilKey"/>.</summary>
+        public string DressKey, SilKey;
+        public bool HasArms;
+        public MeshFilter SilFilter;
+        /// <summary>Maillage fusionné complet, et vrai quand c'est sa version simplifiée (très loin) qui est affichée.</summary>
+        public Mesh SilMesh;
+        public bool Distant;
+        public MeshRenderer SilRenderer;
+        /// <summary>Nom d'une pose figée (« assis ») : la silhouette fusionnée garde alors la pose courante au lieu de la pose debout.</summary>
+        public string PoseKey;
+        public Transform Shadow;
+        public bool ShadowHidden;
     }
 
     /// <summary>
@@ -114,6 +128,137 @@ namespace TaxiKmer.Driving
         }
 
         /// <summary>Construit une silhouette (corps et jambes) sous <paramref name="parent"/>, à l'origine, face à +z.</summary>
+        /// <summary>Distance (m) au-delà de laquelle un piéton en marche passe à la silhouette fusionnée (un seul maillage, un seul matériau).</summary>
+        public const float FarMeters = 22f;
+        /// <summary>Distance (m) au-delà de laquelle le disque d'ombre de contact n'est plus dessiné.</summary>
+        public const float ShadowMeters = 25f;
+
+        private static readonly Dictionary<string, Mesh> Silhouettes = new Dictionary<string, Mesh>();
+        private static readonly Dictionary<Mesh, Mesh> DistantSilhouettes = new Dictionary<Mesh, Mesh>();
+        /// <summary>Distance (m) au-delà de laquelle la silhouette fusionnée passe à un maillage simplifié (cases de <see cref="DistantCell"/> m) ; retour sous <see cref="DistantBackMeters"/>.</summary>
+        public const float DistantMeters = 60f, DistantBackMeters = 54f, DistantCell = 0.06f;
+
+        /// <summary>
+        /// Silhouette fusionnée très lointaine : maillage simplifié (sommets regroupés), construit une fois par habillage.
+        /// Sans effet sur une silhouette en pièces. <paramref name="sqrMeters"/> : distance au carré à la caméra.
+        /// </summary>
+        public static void SetDistance(PersonParts p, float sqrMeters)
+        {
+            if (!p.Far || p.SilFilter == null || p.SilMesh == null) return;
+            var distant = p.Distant ? sqrMeters > DistantBackMeters * DistantBackMeters : sqrMeters > DistantMeters * DistantMeters;
+            if (distant == p.Distant) return;
+            p.Distant = distant;
+            if (!distant) { p.SilFilter.sharedMesh = p.SilMesh; return; }
+            if (!DistantSilhouettes.TryGetValue(p.SilMesh, out var low) || low == null) DistantSilhouettes[p.SilMesh] = low = MeshSimplify.Cluster(p.SilMesh, DistantCell);
+            p.SilFilter.sharedMesh = low;
+        }
+
+        /// <summary>Fusionne toutes les pièces visibles de la silhouette (au repos) en un seul maillage à un seul matériau : la couleur de chaque pièce devient une case de la palette.</summary>
+        private static void EnsureSilhouette(PersonParts p, Func<Color, Material> material)
+        {
+            if (p.SilKey == p.DressKey && p.SilFilter != null) return;
+            var cacheKey = p.PoseKey == null ? p.DressKey : p.DressKey + "|" + p.PoseKey;
+            if (!Silhouettes.TryGetValue(cacheKey, out var mesh))
+            {
+                var saved = new List<(Transform t, Quaternion q)>();
+                if (p.PoseKey == null) // debout au repos ; avec une pose nommée (assis sur la moto), la pose courante est cuite telle quelle
+                    foreach (var t in new[] { p.LegL, p.LegR, p.ShinL, p.ShinR, p.ArmL, p.ArmR, p.ForeL, p.ForeR, p.BodyTransform })
+                        if (t != null) { saved.Add((t, t.localRotation)); t.localRotation = Quaternion.identity; }
+                var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+                var toLocal = p.Root.transform.worldToLocalMatrix;
+                void Add(MeshRenderer r, MeshFilter f, GameObject gate)
+                {
+                    if (r == null || f == null || f.sharedMesh == null || gate == null || !gate.activeSelf) return;
+                    var m = toLocal * r.transform.localToWorldMatrix;
+                    var mn = m.inverse.transpose;
+                    var src = f.sharedMesh; var mats = r.sharedMaterials;
+                    var sv = src.vertices; var sn = src.normals;
+                    for (var sub = 0; sub < src.subMeshCount; sub++)
+                    {
+                        var color = mats[Mathf.Min(sub, mats.Length - 1)].GetColor("_BaseColor");
+                        var uv = PaletteAtlas.Uv(color);
+                        var map = new Dictionary<int, int>();
+                        foreach (var idx in src.GetTriangles(sub))
+                        {
+                            if (!map.TryGetValue(idx, out var n))
+                            {
+                                n = verts.Count; map[idx] = n;
+                                verts.Add(m.MultiplyPoint3x4(sv[idx]));
+                                norms.Add(sn.Length > idx ? mn.MultiplyVector(sn[idx]).normalized : Vector3.up);
+                                uvs.Add(uv);
+                            }
+                            tris.Add(n);
+                        }
+                    }
+                }
+                Add(p.Body, p.BodyFilter, p.Body != null ? p.Body.gameObject : null);
+                Add(p.LegRendererL, p.LegFilterL, p.LegL.gameObject); Add(p.LegRendererR, p.LegFilterR, p.LegR.gameObject);
+                Add(p.ShinRendererL, p.ShinFilterL, p.ShinL.gameObject); Add(p.ShinRendererR, p.ShinFilterR, p.ShinR.gameObject);
+                if (p.HasArms)
+                {
+                    Add(p.ArmRendererL, p.ArmFilterL, p.ArmL.gameObject); Add(p.ArmRendererR, p.ArmFilterR, p.ArmR.gameObject);
+                    Add(p.ForeRendererL, p.ForeFilterL, p.ArmL.gameObject); Add(p.ForeRendererR, p.ForeFilterR, p.ArmR.gameObject);
+                }
+                foreach (var (t, q) in saved) t.localRotation = q;
+                mesh = new Mesh { name = "Silhouette " + cacheKey, indexFormat = verts.Count > 60000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+                mesh.SetVertices(verts); mesh.SetNormals(norms); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+                mesh.RecalculateBounds();
+                Silhouettes[cacheKey] = mesh;
+            }
+            if (p.SilFilter == null)
+            {
+                var go = new GameObject("Silhouette");
+                go.transform.SetParent(p.Root.transform, false);
+                p.SilFilter = go.AddComponent<MeshFilter>();
+                p.SilRenderer = go.AddComponent<MeshRenderer>();
+                p.SilRenderer.sharedMaterial = PaletteAtlas.Material(material);
+                p.SilRenderer.enabled = false;
+            }
+            p.SilFilter.sharedMesh = mesh;
+            p.SilMesh = mesh;
+            p.Distant = false;
+            p.SilKey = p.DressKey;
+        }
+
+        private static void ShowParts(PersonParts p, bool on)
+        {
+            if (p.Body != null) p.Body.gameObject.SetActive(on);
+            p.LegL.gameObject.SetActive(on); p.LegR.gameObject.SetActive(on);
+            if (p.HasArms) { p.ArmL.gameObject.SetActive(on); p.ArmR.gameObject.SetActive(on); }
+        }
+
+        /// <summary>
+        /// Passe une silhouette en « loin » (un seul maillage fusionné, un seul matériau, partagé entre silhouettes de même habillage) ou la
+        /// rétablit en pièces articulées. Sans effet si l'état ne change pas ; refait la fusion si l'habillage a changé.
+        /// </summary>
+        public static void SetFar(PersonParts p, bool far, Func<Color, Material> material)
+        {
+            if (p.Far == far && (!far || p.SilKey == p.DressKey)) return;
+            if (far)
+            {
+                if (p.DressKey == null) return;
+                EnsureSilhouette(p, material);
+                ShowParts(p, false);
+                p.SilRenderer.enabled = true;
+            }
+            else
+            {
+                if (p.SilRenderer != null) p.SilRenderer.enabled = false;
+                ShowParts(p, true);
+            }
+            p.Far = far;
+        }
+
+        /// <summary>Cache ou montre le disque d'ombre de contact (quand la silhouette est loin).</summary>
+        public static void SetShadowFar(PersonParts p, bool far)
+        {
+            if (p.ShadowHidden == far) return;
+            if (p.Shadow == null) p.Shadow = p.Root.transform.Find("Ombre de contact");
+            if (p.Shadow == null) return;
+            p.Shadow.gameObject.SetActive(!far);
+            p.ShadowHidden = far;
+        }
+
         public static PersonParts Build(Transform parent, string name)
         {
             var root = new GameObject(name);
@@ -129,12 +274,12 @@ namespace TaxiKmer.Driving
                 var arm = new GameObject(left ? "Bras gauche" : "Bras droit");
                 arm.transform.SetParent(root.transform, false);
                 var af = arm.AddComponent<MeshFilter>();
-                var ar = arm.AddComponent<MeshRenderer>();
+                var ar = arm.AddComponent<MeshRenderer>(); ar.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (left) { p.ArmL = arm.transform; p.ArmFilterL = af; p.ArmRendererL = ar; }
                 else { p.ArmR = arm.transform; p.ArmFilterR = af; p.ArmRendererR = ar; }
                 var fore = new GameObject("Avant-bras");
                 fore.transform.SetParent(arm.transform, false);
-                var ff = fore.AddComponent<MeshFilter>(); var fr = fore.AddComponent<MeshRenderer>();
+                var ff = fore.AddComponent<MeshFilter>(); var fr = fore.AddComponent<MeshRenderer>(); fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (left) { p.ForeL = fore.transform; p.ForeFilterL = ff; p.ForeRendererL = fr; }
                 else { p.ForeR = fore.transform; p.ForeFilterR = ff; p.ForeRendererR = fr; }
                 var leg = new GameObject(left ? "Jambe gauche" : "Jambe droite");
@@ -147,7 +292,7 @@ namespace TaxiKmer.Driving
                 var shin = new GameObject("Mollet");
                 shin.transform.SetParent(leg.transform, false);
                 shin.transform.localPosition = new Vector3(0f, -0.45f, 0f);
-                var sf = shin.AddComponent<MeshFilter>(); var sr = shin.AddComponent<MeshRenderer>();
+                var sf = shin.AddComponent<MeshFilter>(); var sr = shin.AddComponent<MeshRenderer>(); sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (left) { p.ShinL = shin.transform; p.ShinFilterL = sf; p.ShinRendererL = sr; }
                 else { p.ShinR = shin.transform; p.ShinFilterR = sf; p.ShinRendererR = sr; }
             }
@@ -157,6 +302,8 @@ namespace TaxiKmer.Driving
         /// <summary>Habille une silhouette d'après son « look » (tiré par la logique) : corpulence, tenue, coiffure, couleurs.</summary>
         public static void Dress(PersonParts p, int corpulence, int look, Color top, Func<Color, Material> material)
         {
+            if (p.Far) { if (p.SilRenderer != null) p.SilRenderer.enabled = false; ShowParts(p, true); p.Far = false; }
+            p.DressKey = corpulence + "|" + look + "|" + ColorUtility.ToHtmlStringRGB(top);
             var outfit = Outfit(look);
             var hair = Hairstyle(look, outfit);
             var dress = outfit == 1;
@@ -181,11 +328,12 @@ namespace TaxiKmer.Driving
                 p.ArmR.localPosition = new Vector3(shoulderX, PersonBuilder.HipHeight + 0.58f, 0f);
                 p.ForeL.localPosition = new Vector3(-0.03f * wk, -0.28f, 0.02f);
                 p.ForeR.localPosition = new Vector3(0.03f * wk, -0.28f, 0.02f);
-                p.ArmL.gameObject.SetActive(true); p.ArmR.gameObject.SetActive(true);
+                p.ArmL.gameObject.SetActive(true); p.ArmR.gameObject.SetActive(true); p.HasArms = true;
                 p.ShinL.gameObject.SetActive(true); p.ShinR.gameObject.SetActive(true);
                 return;
             }
             // Repli : anciens modèles (Body_<c>_<robe>) ou silhouette procédurale ; les bras sont alors cuits dans le corps.
+            p.HasArms = false;
             p.ArmL.gameObject.SetActive(false); p.ArmR.gameObject.SetActive(false);
             p.ShinL.gameObject.SetActive(false); p.ShinR.gameObject.SetActive(false);
             p.BodyFilter.sharedMesh = Body(corpulence, dress);
@@ -209,6 +357,7 @@ namespace TaxiKmer.Driving
         public static void Walk(PersonParts p, float metersMoved, float speed)
         {
             p.Phase += metersMoved * 4.2f;
+            if (p.Far) return;
             var a = PersonBuilder.Swing(p.Phase, speed, true);
             p.LegL.localRotation = Quaternion.Euler(a, 0f, 0f);
             p.LegR.localRotation = Quaternion.Euler(-a, 0f, 0f);

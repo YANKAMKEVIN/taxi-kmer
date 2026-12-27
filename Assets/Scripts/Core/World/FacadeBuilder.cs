@@ -15,8 +15,13 @@ namespace TaxiKmer.Core.World
         private const float DetailOffset = 0.04f; // fenêtres et enseignes juste devant le mur (pas de scintillement)
 
         /// <param name="facesRoute">Pour un point (x, z) et une normale extérieure (nx, nz) : le mur regarde-t-il la route ?</param>
-        public static void Build(MeshSet set, float[] xz, BuildingStyle s, CityStyleConfig c, Func<float, float, float, float, bool> facesRoute)
+        /// <param name="fine">
+        /// Où ranger les détails fins des ouvertures (appuis, embrasures, grilles, volets, climatiseurs, paraboles, garde-corps, linge) :
+        /// un maillage à part que la vue ne dessine que de près (lot 13). Null : avec le reste, dans <paramref name="set"/>.
+        /// </param>
+        public static void Build(MeshSet set, float[] xz, BuildingStyle s, CityStyleConfig c, Func<float, float, float, float, bool> facesRoute, MeshSet fine = null)
         {
+            fine ??= set;
             var n = xz.Length / 2;
             if (n < 3) return;
             // Toujours dans le sens trigonométrique : la droite du spectateur suit alors le sens du mur, et les enseignes
@@ -71,7 +76,7 @@ namespace TaxiKmer.Core.World
                 {
                     var y = level * c.levelHeight;
                     if (level == 0 && shopSide) Shopfront(set, ax, az, ex / len, ez / len, len, nx, nz, s, c);
-                    else Openings(set, ax, az, ex / len, ez / len, len, nx, nz, y, level == 0 && i == 0, s, c);
+                    else Openings(set, fine, ax, az, ex / len, ez / len, len, nx, nz, y, level == 0 && i == 0, s, c);
                 }
             }
 
@@ -167,7 +172,7 @@ namespace TaxiKmer.Core.World
         }
 
         /// <summary>Fenêtres régulières d'un niveau (et la porte d'entrée au rez-de-chaussée du premier mur).</summary>
-        private static void Openings(MeshSet set, float ax, float az, float dx, float dz, float len, float nx, float nz, float y,
+        private static void Openings(MeshSet set, MeshSet fine, float ax, float az, float dx, float dz, float len, float nx, float nz, float y,
             bool door, BuildingStyle s, CityStyleConfig c)
         {
             var m = set[CitySlot.Windows];
@@ -179,25 +184,25 @@ namespace TaxiKmer.Core.World
                 if (door && k == count / 2)
                 {
                     AtlasQuad(m, ax, az, dx, dz, center - 0.5f, 1f, y, y + 2.15f, nx, nz, s.Door, 4, 4);
-                    FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.5f, 1f, y + 2.05f, y + 2.15f, nx, nz);
-                    FacadeDetails.DoorSurround(set, ax, az, dx, dz, center - 0.5f, 1f, y, y + 2.15f, nx, nz);
+                    FacadeDetails.WindowFrame(fine, ax, az, dx, dz, center - 0.5f, 1f, y + 2.05f, y + 2.15f, nx, nz);
+                    FacadeDetails.DoorSurround(fine, ax, az, dx, dz, center - 0.5f, 1f, y, y + 2.15f, nx, nz);
                     continue;
                 }
                 AtlasQuad(m, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, s.Window, 4, 4);
-                FacadeDetails.WindowFrame(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
-                FacadeDetails.Reveal(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
-                if ((s.Sign + k + (int)(y * 2f)) % 3 != 0) FacadeDetails.Streak(set, ax, az, dx, dz, center, y + 0.95f, nx, nz, 1.2f + ((k + s.Sign) % 3) * 0.4f);
+                FacadeDetails.WindowFrame(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                FacadeDetails.Reveal(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                if ((s.Sign + k + (int)(y * 2f)) % 3 != 0) FacadeDetails.Streak(fine, ax, az, dx, dz, center, y + 0.95f, nx, nz, 1.2f + ((k + s.Sign) % 3) * 0.4f);
                 // Variété déterministe par fenêtre : grille au rez-de-chaussée, sinon volet, climatiseur ou parabole.
                 var pick = Math.Abs(s.Sign * 31 + k * 17 + (int)(y * 3f)) % 7;
-                if (y < 0.1f) FacadeDetails.Grille(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
-                else if (pick == 0) FacadeDetails.Shutter(set, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, k % 2 == 0);
-                else if (pick == 1) FacadeDetails.AirCon(set, ax, az, dx, dz, center, y + 0.3f, nx, nz);
-                else if (pick == 2 && k == count - 1) FacadeDetails.Dish(set, ax, az, dx, dz, center + 0.8f, y + 1.7f, nx, nz);
+                if (y < 0.1f) FacadeDetails.Grille(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
+                else if (pick == 0) FacadeDetails.Shutter(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, k % 2 == 0);
+                else if (pick == 1) FacadeDetails.AirCon(fine, ax, az, dx, dz, center, y + 0.3f, nx, nz);
+                else if (pick == 2 && k == count - 1) FacadeDetails.Dish(fine, ax, az, dx, dz, center + 0.8f, y + 1.7f, nx, nz);
                 // Un balcon par étage sur un mur large, une travée sur deux selon le style du bâtiment.
                 if (y > 0.1f && count >= 2 && (k == count / 2 || (count >= 4 && k == 0 && ((int)(y / c.levelHeight) + s.Sign) % 2 == 0)))
                 {
-                    FacadeDetails.Balcony(set, ax, az, dx, dz, center, 2.4f, y + 0.02f, nx, nz);
-                    if ((s.Sign + k + (int)(y / c.levelHeight)) % 3 != 0) FacadeDetails.Laundry(set, ax, az, dx, dz, center, y + 0.02f, nx, nz, s.Sign + (int)y);
+                    FacadeDetails.Balcony(set, fine, ax, az, dx, dz, center, 2.4f, y + 0.02f, nx, nz);
+                    if ((s.Sign + k + (int)(y / c.levelHeight)) % 3 != 0) FacadeDetails.Laundry(fine, ax, az, dx, dz, center, y + 0.02f, nx, nz, s.Sign + (int)y);
                 }
             }
         }

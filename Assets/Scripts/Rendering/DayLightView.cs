@@ -111,7 +111,7 @@ namespace TaxiKmer.Rendering
             var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             if (urp != null && field != null)
                 foreach (var data in (ScriptableRendererData[])field.GetValue(urp))
-                    if (data != null) foreach (var f in data.rendererFeatures) if (f != null) f.SetActive(Is("ssao"));
+                    if (data != null) foreach (var f in data.rendererFeatures) if (f != null) f.SetActive(Is("ssao") && _qualityName == "Haut"); // Moyen : sans occlusion ambiante (≈ +7 ms sur Mac pour un effet discret)
         }
         private WhiteBalance _white;
         private Vignette _vignette;

@@ -25,8 +25,10 @@ namespace TaxiKmer.Core.Tests
                 var l = cfg.levels[i];
                 Assert.Less(l.fogStart, l.fogEnd, l.name);
                 Assert.LessOrEqual(l.fogEnd, l.drawDistance, l.name + " : le brouillard cache le bord de la distance d'affichage.");
+                Assert.That(l.detailDistance, Is.InRange(60f, l.drawDistance), l.name + " : détails fins dessinés de près, jamais plus loin que la distance d'affichage.");
                 if (i == 0) continue;
                 Assert.Greater(l.drawDistance, cfg.levels[i - 1].drawDistance, l.name);
+                Assert.Greater(l.detailDistance, cfg.levels[i - 1].detailDistance, l.name + " : détails fins des façades visibles plus loin à chaque niveau.");
                 Assert.GreaterOrEqual(l.targetFrameRate, cfg.levels[i - 1].targetFrameRate, l.name);
             }
             Assert.AreEqual(30, cfg.levels[1].targetFrameRate, "Critère : Moyen à 30 images par seconde.");
