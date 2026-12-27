@@ -91,3 +91,68 @@ Séries de référence écartées : une à 5.52 ms qui n'a vu que 66 objets (par
 3. Vrais maillages basse définition faits dans Blender pour personnes et véhicules (le regroupement de sommets est un pis-aller correct au loin seulement).
 4. Oiseaux (18 objets) en un seul maillage ; disques d'ombre de contact (~30 visibles) à couper au loin.
 5. **Téléphone** : rien de tout cela n'est mesuré sur Android.
+
+## Lot 14 (27/12, branche claude/verif-14) : changements de passe, niveau Haut, transitions au loin
+
+### Ce qui a été trouvé
+
+- **Les 60 changements de passe ne venaient pas du nombre de matériaux** (103 visibles) mais de **12 variantes de shader entremêlées**. URP trie les objets opaques d'une même file par distance : crépi texturé, couleurs à plat, objets scannés et tissu s'entrecroisaient, d'où un changement presque à chaque objet. Les ombres n'y comptaient que pour 5.
+- **Les objets scannés (pneus, sacs, bidons, caisses) coûtent peu** : ~30 visibles, ~120 000 triangles dessinés. L'ancien chiffre « 5 M de triangles par modèle » comptait le maillage commun à toutes les copies. Pas d'atlas fait : gain attendu trop faible.
+- **Niveau Haut : l'occlusion ambiante redessinait tout le monde opaque une seconde fois** (passe de profondeur préalable) : 560 appels de dessin et 0,87 M de triangles par image.
+
+### Ce qui a été fait
+
+- `World.RenderOrder` : une file de rendu par variante (texturé 2000, à plat 2001, scanné 2002, tissu 2003, autres 2004 ; décalques à plat 2998, décalés 2999 ; oiseaux 2995 ; sol mouillé 2997). Les matériaux enregistrés portent leur file (outil `TaxiKmer.EditorTools.RenderOrderSetup.Run`, à relancer après l'ajout d'un matériau ; 33 matériaux rangés) ; ceux créés par le code sont rangés à la création.
+- Teinte des pièces provisoires (clients, repères) par matériau partagé au lieu d'un bloc de propriétés (un bloc sort l'objet des lots).
+- Monde fixe en moins de groupes : front de rue et murets avec les bâtiments (tous solides), lampadaires et mobilier de rue avec les bas-côtés. Les mêmes matériaux n'y sont plus redessinés groupe par groupe.
+- Détails fins des façades hors de la passe d'ombres.
+- Occlusion ambiante « après les opaques » (Haut ; Moyen ne l'utilise pas) : elle lit la profondeur déjà dessinée.
+- Correction : un véhicule revenu de très loin gardait son maillage simplifié en mémoire pour l'éloignement suivant (`VehicleLod.SetFar`).
+
+### Compteurs du moteur (séries de 60 s, sec)
+
+| Niveau | Version | appels de dessin | changements de passe | triangles dessinés | objets visibles |
+|---|---|---|---|---|---|
+| Moyen | Avant les lots visuels (6ed6767) | 602 à 619 | 9 | 0,21 à 0,23 M | 215 à 226 |
+| Moyen | Lot 13 | 741 à 781 | 60 | 0,85 à 0,94 M | 227 à 250 |
+| Moyen | Lot 14 | 662 à 720 | 32 à 34 | 0,86 à 0,96 M | 219 à 247 |
+| Haut | Lot 13 | 1 685 à 1 699 | 86 à 88 | 2,11 à 2,13 M | 301 |
+| Haut | Lot 14 | 937 à 980 | 46 | 1,25 à 1,31 M | 285 à 305 |
+| Bas | Lot 13 | 411 | 34 | 0,44 M | 139 |
+| Bas | Lot 14 | 329 | 13 | 0,36 M | 102 |
+
+Objectif de 15 à 20 changements à Moyen : **non atteint (33)**. Reste : ~5 pour les ombres, 4 couches d'horizon (4 matériaux), ciel, nuages, feuillage, particules, décalques, et les 4 variantes opaques.
+
+### Temps d'image à Moyen, sec : quatre tours alternés (référence, lot 14, référence, lot 14…), deux séries de 30 s par lancement
+
+Le Mac passait d'un régime à l'autre pendant la mesure (autres sessions sur la carte graphique) : chaque version montre deux paliers. On compare palier à palier.
+
+| Palier | Avant (6ed6767), ms/image | Lot 14, ms/image | Rapport |
+|---|---|---|---|
+| Calme | 5.77 / 5.38 / 4.94 (image seule, médiane 2,5 à 2,7) | 7.54 / 7.85 (image seule, médiane 3,8) | **≈ 1,4 à 1,45** |
+| Chargé | 8.17 / 8.07 / 8.09 / 7.47 (médiane 4,0 à 4,3) | 11.86 / 11.20 / 11.80 / 11.89 / 11.38 / 10.95 (médiane 5,8 à 6,4) | **≈ 1,4 à 1,45** |
+
+`ms/image` = simulation + rendu, comme plus haut ; « image seule » = temps d'une image sans recompter le rendu (nouveau dans l'outil, avec médiane et 10e centile).
+**Verdict : ≈ 1,4 à 1,45 fois l'avant, contre 1,55 à 1,6 au lot 13.** Sous 1,5 sur les deux paliers, mais pas « franchement » : la marge est de quelques pour cent et la mesure reste bruitée. Ce qui pèse encore, ce sont les triangles (0,9 M contre 0,22 M), pas les appels (au niveau d'avant à 10 % près).
+Un premier tour à 60 s par série, Mac chargé à 8 à 14, était inexploitable (référence de 4.73 à 7.43, lot 14 de 8.46 à 11.98).
+
+Haut (60 s, Mac chargé) : 13.66 / 15.69 ms contre 13.4 au lot 13 sur Mac calme ; en séries courtes dans les mêmes conditions : 13.85 ms avec la passe de profondeur, 11.56 ms sans. Bas : 7.44 ms (chargé).
+
+### Contrôles
+
+- Haut, de près, avant/après (5 vues, temps sec imposé `TAXI_SEC=1`) : écarts de 0,6 à 1,6 sur 255, dus aux personnes qui bougent (5,7 sur une vue où un passant traverse) ; aucune différence de rendu vue à l'œil.
+- **Suites d'approche** (`tools/lod_approche.sh`, planche `docs/design/da/approche-lot14.png`) : véhicule à 150, 100, 91, 60, 42 et 25 m ; passant à 100, 57 et 30 m ; façade à 150, 122, 112, 108, 98 et 60 m. À chaque seuil, deux prises du même endroit avec l'une et l'autre version :
+  - véhicule simplifié / rendu unique à 91 m : écart 0,04 sur 255, 0,03 % des pixels nettement changés ;
+  - véhicule rendu unique / pièces à 42 m : 0,01 sur 255, 0,00 % ;
+  - passant simplifié / complet à 57 m : 0,05 sur 255, 0,05 % ;
+  - façade avec / sans détails fins à 112 m : 0,20 sur 255, 0,26 % ; à 122 m : 0,17 sur 255.
+  Aucun saut visible à l'œil sur la planche ; pas de correction nécessaire en dehors de celle de `VehicleLod`.
+- Budgets (`LodPlayTests.Moyen_ObjetsVisibles_SousLeBudget`) : objets visibles 261 (inchangé : ce test relève 227 en moyenne, soit la même valeur plus 15 %), appels de dessin 785 (682 relevés), changements de passe 36 (31 relevés). Nouveau test : chaque matériau enregistré porte déjà la file de sa variante.
+- Tests : EditMode 434/434 ; PlayMode 24 tests, 18 réussis, 0 échec, 6 à la demande. Au premier passage, le parcours d'une journée a échoué une fois (« Jour suivant : attendu 2, obtenu 1 ») Mac chargé à 12 ; seul puis dans la série complète relancée, il passe. Non expliqué : à surveiller.
+
+### Leviers restants
+
+1. Triangles à Moyen : 4 fois ceux d'avant. Vrais maillages basse définition (Blender) pour personnes et véhicules ; simplifier aussi les objets scannés au loin.
+2. Changements de passe : horizon en un seul maillage (4 → 1), variantes « à plat » et « scanné » réunies avec le texturé par des cartes neutres.
+3. Teinte par couleur de sommet pour les bâches, les marchandises et les taches (mêmes textures, seules les teintes diffèrent) : demande d'ajouter les couleurs de sommet aux maillages du monde.
+4. Téléphone : toujours rien de mesuré sur Android.

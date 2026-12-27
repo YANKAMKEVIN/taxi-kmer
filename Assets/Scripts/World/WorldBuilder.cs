@@ -61,8 +61,12 @@ namespace TaxiKmer.World
             var roads = new Dictionary<Vector2Int, MeshSet>();
             var buildings = new Dictionary<Vector2Int, MeshSet>();
             var buildingDetails = new Dictionary<Vector2Int, MeshSet>(); // détails fins, par petites cases : dessinés de près seulement
-            var medians = new Dictionary<Vector2Int, MeshSet>();
-            var lamps = new Dictionary<Vector2Int, MeshSet>();
+            // Lot 14 : un seul groupe pour tout ce qui est solide (bâtiments, murets, front de rue) et un seul pour le décor sans
+            // collision (bas-côtés, lampadaires, mobilier de rue). Avant, chaque groupe redessinait ses propres sous-maillages des
+            // mêmes matériaux (murs, tôles, bâches) dans chaque bloc : autant d'appels de dessin en trop, ombres comprises.
+            var props = new Dictionary<Vector2Int, MeshSet>();
+            var medians = buildingColliders ? buildings : new Dictionary<Vector2Int, MeshSet>();
+            var lamps = props;
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
 
             foreach (var r in data.roads)
@@ -125,16 +129,15 @@ namespace TaxiKmer.World
                 }
 
             // Bas-côtés de l'itinéraire : poteaux et fils, arbres, étals sous parasol (Core/World/RoadsideProps).
-            var props = new Dictionary<Vector2Int, MeshSet>();
             var sidewalks = new Dictionary<Vector2Int, MeshSet>();
-            var obstacles = BuildProps(data, props, sidewalks);
+            var obstacles = BuildProps(data, props, sidewalks, buildings);
 
             var root = transform;
             Emit(root, "Routes", roads, false, NoShadow);
-            Emit(root, "Murets centraux", medians, true);
-            Emit(root, "Lampadaires", lamps, false);
+            if (medians != buildings) Emit(root, "Murets centraux", medians, true);
             Emit(root, "Bâtiments", buildings, buildingColliders);
-            Emit(root, "Détails des façades", buildingDetails, false, null, WorldLayers.FineDetail);
+            // Détails fins : hors de la passe d'ombres (barreaux et cadres de quelques centimètres, plus fins qu'un texel de la carte d'ombre).
+            Emit(root, "Détails des façades", buildingDetails, false, _ => false, WorldLayers.FineDetail);
             Emit(root, "Bas-côtés", props, false, RoadsideShadow);
             Emit(root, "Trottoirs", sidewalks, false, NoShadow); // sans collisionneur : la bordure ne bloque pas le taxi
             AddObstacles(root, obstacles);
@@ -238,7 +241,7 @@ namespace TaxiKmer.World
         /// <summary>Fûts de braises des grills (point d'où monte la fumée), à 0,55 m du sol.</summary>
         public IReadOnlyList<Vector3> GrillSpots { get; private set; } = new List<Vector3>();
 
-        private List<Prop> BuildProps(WorldData data, Dictionary<Vector2Int, MeshSet> props, Dictionary<Vector2Int, MeshSet> sidewalks)
+        private List<Prop> BuildProps(WorldData data, Dictionary<Vector2Int, MeshSet> props, Dictionary<Vector2Int, MeshSet> sidewalks, Dictionary<Vector2Int, MeshSet> buildings)
         {
             var text = Resources.Load<TextAsset>("Data/roadside");
             var config = text != null ? JsonUtility.FromJson<RoadsideConfig>(text.text) : new RoadsideConfig();
@@ -290,7 +293,7 @@ namespace TaxiKmer.World
             var frontage = Frontage.Plan(fConfig, data.route?.xz, edges, Blocked, NearJunction, 4049);
             Sidewalk.Build((x, z) => GetSet(sidewalks, Cell(x, z)), fConfig, data.route?.xz, edges, NearJunction);
             RoadWear.Build((x, z) => GetSet(sidewalks, Cell(x, z)), data.route?.xz, edges, NearJunction, 9127);
-            var front = new Dictionary<Vector2Int, MeshSet>();
+            var front = buildingColliders ? buildings : new Dictionary<Vector2Int, MeshSet>(); // solide comme les bâtiments : même groupe
             bool Occupied(float x, float z, float r)
             {
                 if (Blocked(x, z, r)) return true;
@@ -314,9 +317,7 @@ namespace TaxiKmer.World
                 return false;
             }
             var plaza = StreetFurniture.Plan(plazaConfig, data.route?.xz, edges, onAnyRoad, OccupiedByFrontage, 8317);
-            var plazaSets = new Dictionary<Vector2Int, MeshSet>();
-            foreach (var item in plaza.Items) StreetFurnitureBuilder.Build(GetSet(plazaSets, Cell(item.X, item.Z)), item);
-            Emit(transform, "Mobilier de rue", plazaSets, false);
+            foreach (var item in plaza.Items) StreetFurnitureBuilder.Build(GetSet(props, Cell(item.X, item.Z)), item); // mobilier de rue : avec les bas-côtés
             var plazaGround = new Dictionary<Vector2Int, MeshSet>();
             foreach (var item in plaza.Items) StreetFurnitureBuilder.BuildGround(GetSet(plazaGround, Cell(item.X, item.Z)), item);
             Emit(transform, "Sol de marché", plazaGround, false, NoShadow);
@@ -339,7 +340,7 @@ namespace TaxiKmer.World
             Debug.Log($"[TaxiKmer] Mobilier de rue : {plaza.Items.Count} éléments, {plaza.Crowd.Count} personnes.");
             var cityStyle = LoadStyle(); // atlas des façades photo
             foreach (var f in frontage) Frontage.Build(GetSet(front, Cell(f.X, f.Z)), f, fConfig, cityStyle);
-            Emit(transform, "Front de rue", front, true); // murs et kiosques solides : on ne roule pas au travers
+            if (front != buildings) Emit(transform, "Front de rue", front, true); // murs et kiosques solides : on ne roule pas au travers
             Debug.Log($"[TaxiKmer] Front de rue : {frontage.Count} éléments.");
             var models = new GameObject("Objets de rue").transform;
             models.SetParent(transform, false);
@@ -371,6 +372,7 @@ namespace TaxiKmer.World
             go.transform.SetPositionAndRotation(new Vector3(p.X, 0f, p.Z), Quaternion.LookRotation(new Vector3(p.DirX, 0f, p.DirZ) + new Vector3(0f, 0f, 1e-4f), Vector3.up));
             go.isStatic = true;
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+            RenderOrder.ApplyUnder(go);
         }
 
         private static readonly Dictionary<string, GameObject> PropModels = new Dictionary<string, GameObject>();

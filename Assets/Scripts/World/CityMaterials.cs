@@ -33,7 +33,7 @@ namespace TaxiKmer.World
         public static Material Named(string name, Material fallback)
         {
             var m = Resources.Load<Material>("Art/Materials/" + name);
-            return m != null ? m : fallback;
+            return RenderOrder.Apply(m != null ? m : fallback);
         }
     }
 }

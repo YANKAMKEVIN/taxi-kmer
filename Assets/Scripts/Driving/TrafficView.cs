@@ -289,8 +289,11 @@ namespace TaxiKmer.Driving
         }
 
         /// <summary>Rendu lointain du véhicule (carrosserie + roues + décor en un seul maillage), partagé par type.</summary>
-        private void AttachLod(Body body, string key, string[] bodyMaterialNames, MeshRenderer decor) =>
+        private void AttachLod(Body body, string key, string[] bodyMaterialNames, MeshRenderer decor)
+        {
+            TaxiKmer.World.RenderOrder.ApplyUnder(body.Root); // matériaux du modèle : file de rendu de leur variante
             body.Lod = VehicleLod.Attach(body.Root.transform, key, body.Paint as MeshRenderer, bodyMaterialNames, body.Wheels, decor, _materialFor ??= MaterialFor);
+        }
 
         private const string MinibusPath = "Models/Vehicles/minibus", MotoPath = "Models/Vehicles/moto";
 
@@ -608,7 +611,7 @@ namespace TaxiKmer.Driving
             m = new Material(baseMaterial) { name = $"Trafic {ColorUtility.ToHtmlStringRGB(color)}" };
             m.SetColor("_BaseColor", color);
             _materials[color] = m;
-            return m;
+            return TaxiKmer.World.RenderOrder.Apply(m);
         }
 
         private void OnDestroy()

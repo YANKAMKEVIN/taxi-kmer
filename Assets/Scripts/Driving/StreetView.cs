@@ -170,6 +170,7 @@ namespace TaxiKmer.Driving
             _gauges = new ShiftGaugesView(controls.Overlay, controls.Font);
             _dryTank = new DryTankView(controls.Overlay, controls.Font);
             _clients = new RoadsideClientsView(transform, controls.Overlay, controls.Font, taxi, _trafficView, personMaterial, _block, sideOffset, ShortName);
+            TaxiKmer.World.RenderOrder.ApplyToScene(); // une file de rendu par variante de shader (monde, taxi, marqueurs déjà créés)
             var radio = Load("Data/radio", new Core.Radio.RadioConfig());
             if (radio.enabled) _radio = new RadioView(controls.Overlay, controls.Font, taxi.gameObject, radio);
             var ambience = Load("Data/ambience", new AmbienceConfig());

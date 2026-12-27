@@ -128,19 +128,22 @@ namespace TaxiKmer.PlayModeTests
                 }
                 yield return new WaitForSeconds(8f);
                 var visGroups = new Dictionary<string, long>(); var visSamples = 0;
+                var matGroups = new Dictionary<string, long>(); var matCounts = new List<long>(); var variantCounts = new List<long>();
                 var detail = System.Environment.GetEnvironmentVariable("TAXI_DETAIL") == "1"; // recensement fin : « objet < parent », 60 premiers
                 var dt = new List<float>(); var renders = new List<float>(); var subs = new List<long>(); var subGroups = new Dictionary<string, long>(); var vis = new List<long>(); var tr = new List<long>(); var parts = new List<int>();
+                var frames = new List<float>(); // image entière seule (sans recompter le rendu) : médiane et 10e centile, moins sensibles à la charge du Mac
                 var rt = new RenderTexture(1280, 720, 24);
                 var px = new Texture2D(1, 1);
                 var sw = new System.Diagnostics.Stopwatch();
                 var t0 = Time.realtimeSinceStartup;
                 var systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
                 var frame = 0;
+                var duree = float.TryParse(System.Environment.GetEnvironmentVariable("TAXI_DUREE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var du) ? du : 60f; // essais d'attribution : plus court
                 // Compteurs du moteur (s'ils répondent en mode lot) : appels de dessin, changements de passe, lots, triangles et sommets réels.
                 var counters = new[] { "Draw Calls Count", "SetPass Calls Count", "Batches Count", "Triangles Count", "Vertices Count", "Shadow Casters Count" };
                 var recs = counters.Select(c => Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, c)).ToArray();
                 var recSum = new double[recs.Length]; var recN = 0;
-                while (Time.realtimeSinceStartup - t0 < 60f)
+                while (Time.realtimeSinceStartup - t0 < duree)
                 {
                     yield return null;
                     frame++;
@@ -160,12 +163,14 @@ namespace TaxiKmer.PlayModeTests
                         render = (float)sw.Elapsed.TotalMilliseconds;
                     }
                     dt.Add(Time.unscaledDeltaTime * 1000f + render);
+                    frames.Add(Time.unscaledDeltaTime * 1000f);
                     for (var ri = 0; ri < recs.Length; ri++) recSum[ri] += recs[ri].Valid ? recs[ri].LastValue : 0; recN++;
                     renders.Add(render);
                     if (frame % 30 == 0)
                     {
                         systems = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
                         long n = 0, ntri = 0, nsub = 0;
+                        var frameMats = new HashSet<int>(); var frameVariants = new HashSet<string>();
                         foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                         {
                             if (!r.isVisible) continue;
@@ -178,9 +183,21 @@ namespace TaxiKmer.PlayModeTests
                             var sm = System.Math.Min(mf.sharedMesh.subMeshCount, r.sharedMaterials.Length); nsub += sm;
                             var parent = r.transform.parent != null ? new string(r.transform.parent.name.Where(c => !char.IsDigit(c)).ToArray()).Trim() : "(racine)";
                             subGroups[parent] = subGroups.TryGetValue(parent, out var sg) ? sg + sm : sm;
+                            // Matériaux vus : par instance (ce qui casse les lots) et par variante de shader (ce qui change la passe).
+                            var mats = r.sharedMaterials;
+                            for (var mi = 0; mi < sm; mi++)
+                            {
+                                var m = mats[mi]; if (m == null) continue;
+                                frameMats.Add(m.GetInstanceID());
+                                var variant = m.shader.name + " {" + string.Join(",", m.shaderKeywords.OrderBy(k => k)) + "} q" + m.renderQueue + (r.HasPropertyBlock() ? " +bloc" : "");
+                                frameVariants.Add(variant);
+                                var mk = new string(m.name.Where(c => !char.IsDigit(c)).ToArray()).Trim() + " | " + variant;
+                                matGroups[mk] = matGroups.TryGetValue(mk, out var mg) ? mg + 1 : 1;
+                            }
                             n++; for (var i = 0; i < mf.sharedMesh.subMeshCount; i++) ntri += mf.sharedMesh.GetIndexCount(i) / 3;
                         }
                         vis.Add(n); tr.Add(ntri); subs.Add(nsub); visSamples++;
+                        matCounts.Add(frameMats.Count); variantCounts.Add(frameVariants.Count);
                         var pc = 0; foreach (var s in systems) if (s != null) pc += s.particleCount;
                         parts.Add(pc);
                     }
@@ -188,14 +205,18 @@ namespace TaxiKmer.PlayModeTests
                 RestoreScale();
                 Object.Destroy(rt);
                 dt.Sort();
+                frames.Sort(); renders.Sort();
+                sb.AppendLine($"[{spec}] image_p10={frames[(int)(frames.Count * 0.10)]:0.00} image_p50={frames[frames.Count / 2]:0.00} rendu_p10={renders[(int)(renders.Count * 0.10)]:0.00} rendu_p50={renders[renders.Count / 2]:0.00}");
                 sb.AppendLine($"[{spec}] images={dt.Count} ms_moy={dt.Average():0.00} ms_p95={dt[(int)(dt.Count * 0.95)]:0.00} rendu_seul_moy={renders.Average():0.00} " +
                     $"objets_visibles_moy={vis.Average():0} sous_maillages_visibles_moy={subs.Average():0} tris_visibles_moy={tr.Average():0} particules_moy={parts.Average():0} particules_max={parts.Max()} systemes={systems.Length}");
                 sb.AppendLine($"[{level}] visibles par nom (moyenne par image) : " + string.Join(" ; ", visGroups.OrderByDescending(kv => kv.Value).Take(detail ? 60 : 14).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
                 sb.AppendLine($"[{spec}] sous-maillages visibles par parent (moyenne par image) : " + string.Join(" ; ", subGroups.OrderByDescending(kv => kv.Value).Take(16).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
                 sb.AppendLine($"[{level}] compteurs du moteur (moyenne par image) : " + string.Join(" ; ", counters.Select((c, ri) => $"{c}={(recs[ri].Valid ? (recSum[ri] / System.Math.Max(1, recN)).ToString("0") : "indisponible")}")));
+                sb.AppendLine($"[{level}] materiaux_visibles_moy={matCounts.Average():0} variantes_visibles_moy={variantCounts.Average():0} ; sous-maillages par matériau : " + string.Join(" ; ", matGroups.OrderByDescending(kv => kv.Value).Take(detail ? 80 : 12).Select(kv => $"{kv.Key}={kv.Value / (double)System.Math.Max(1, visSamples):0.0}")));
                 foreach (var rec in recs) rec.Dispose();
                 // Plus gros groupes de triangles de la scène (géométrie active, à l'instant de la mesure).
                 var groups = new Dictionary<string, long>();
+                var counts = new Dictionary<string, int>(); var rendus = 0;
                 long total = 0;
                 foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                 {
@@ -205,8 +226,10 @@ namespace TaxiKmer.PlayModeTests
                     long n = 0; for (var i = 0; i < mf.sharedMesh.subMeshCount; i++) n += mf.sharedMesh.GetIndexCount(i) / 3;
                     var name = new string(mr.gameObject.name.Where(c => !char.IsDigit(c)).ToArray()).Trim();
                     groups[name] = groups.TryGetValue(name, out var g) ? g + n : n; total += n;
+                    counts[name] = counts.TryGetValue(name, out var gc) ? gc + 1 : 1; rendus++;
                 }
-                sb.AppendLine($"[{level}] triangles_scene={total} ; " + string.Join(" ; ", groups.OrderByDescending(kv => kv.Value).Take(10).Select(kv => $"{kv.Key}={kv.Value}")));
+                sb.AppendLine($"[{level}] triangles_scene={total} rendus_scene={rendus} ; " + string.Join(" ; ", groups.OrderByDescending(kv => kv.Value).Take(10).Select(kv => $"{kv.Key}={kv.Value} ({counts[kv.Key]} objets)")));
+                sb.AppendLine($"[{level}] rendus de la scène par nom : " + string.Join(" ; ", counts.OrderByDescending(kv => kv.Value).Take(25).Select(kv => $"{kv.Key}={kv.Value}")));
                 var vide = SceneManager.CreateScene("Vide " + System.Guid.NewGuid());
                 SceneManager.SetActiveScene(vide);
                 var monde = SceneManager.GetSceneByName("Monde");

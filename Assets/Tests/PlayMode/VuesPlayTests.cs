@@ -24,6 +24,7 @@ namespace TaxiKmer.PlayModeTests
             SaveService.DirectoryForTests = Path.Combine(Path.GetTempPath(), "taxikmer-vues-" + System.Guid.NewGuid());
             StreetView.TitleDone = true;
             RainView.Forced = System.Environment.GetEnvironmentVariable("TAXI_PLUIE") == "1";
+            RainView.ForcedDry = System.Environment.GetEnvironmentVariable("TAXI_SEC") == "1"; // temps sec imposé : planches avant/après comparables
             PlayerPrefs.DeleteKey(ChaseCamera.PrefKey); // vue extérieure
             var wanted = System.Environment.GetEnvironmentVariable("TAXI_QUALITE"); // Bas, Moyen ou Haut : niveau du jeu (QualityView)
             if (!string.IsNullOrEmpty(wanted)) { var cfg = QualityView.LoadConfig(); for (var qi = 0; qi < cfg.levels.Length; qi++) if (cfg.levels[qi].name == wanted) PlayerPrefs.SetInt(QualityView.PrefKey, qi); }

@@ -138,6 +138,7 @@ namespace TaxiKmer.Driving
             Far = far;
             foreach (var r in _near) if (r != null) r.enabled = !far;
             _far.enabled = far;
+            if (!far && Distant) SetDistant(false); // de près, on repart du maillage complet : pas de version simplifiée gardée pour le prochain éloignement
             return true;
         }
 
