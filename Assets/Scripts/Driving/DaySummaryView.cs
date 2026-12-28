@@ -32,6 +32,8 @@ namespace TaxiKmer.Driving
         private SummaryReveal _reveal = new SummaryReveal();
 
         public bool Visible { get; private set; }
+        /// <summary>L'animation du bilan est terminée : le bouton agit.</summary>
+        public bool RevealDone => _reveal.Done;
         /// <summary>Le propriétaire a renvoyé le chauffeur : le bouton commence une nouvelle carrière.</summary>
         public bool Fired { get; private set; }
         /// <summary>Le joueur demande une nouvelle carrière (après un renvoi), avant le rechargement de la scène.</summary>
