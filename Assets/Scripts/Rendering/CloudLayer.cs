@@ -4,7 +4,7 @@ namespace TaxiKmer.Rendering
 {
     /// <summary>
     /// Dôme de nuages qui dérivent, centré sur la caméra et dimensionné sur sa distance d'affichage (matériau « Clouds »,
-    /// shader TaxiKmer/Clouds). Créé par <see cref="DayLightView"/> ; coupé au niveau Bas.
+    /// shader TaxiKmer/Clouds). Créé par <see cref="DayLightView"/> ; version allégée au niveau Bas (shader).
     /// </summary>
     public sealed class CloudLayer : MonoBehaviour
     {
