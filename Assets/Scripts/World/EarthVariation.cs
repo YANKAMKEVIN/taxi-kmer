@@ -27,10 +27,26 @@ namespace TaxiKmer.World
             material.SetFloat("_OffU", 0f);
             var go = new GameObject("Variation de la terre");
             go.transform.SetParent(parent, false);
+            // Grille 9 x 9 : l'alpha de sommet tombe à 0 sur le pourtour (fondu de 250 m) : pas de bord net, pas de dalle claire.
+            const int n = 8;
+            const float fadeM = 250f;
             var mesh = new Mesh { name = "Variation de la terre" };
-            mesh.vertices = new[] { new Vector3(minX, Y, minZ), new Vector3(maxX, Y, minZ), new Vector3(maxX, Y, maxZ), new Vector3(minX, Y, maxZ) };
-            mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            var verts = new Vector3[(n + 1) * (n + 1)];
+            var uvs = new Vector2[verts.Length];
+            var cols = new Color[verts.Length];
+            var tris = new System.Collections.Generic.List<int>();
+            for (var j = 0; j <= n; j++)
+                for (var i = 0; i <= n; i++)
+                {
+                    var u = i / (float)n; var v = j / (float)n;
+                    var x = Mathf.Lerp(minX, maxX, u); var z = Mathf.Lerp(minZ, maxZ, v);
+                    var edge = Mathf.Min(Mathf.Min(x - minX, maxX - x), Mathf.Min(z - minZ, maxZ - z));
+                    var k = j * (n + 1) + i;
+                    verts[k] = new Vector3(x, Y, z); uvs[k] = new Vector2(u, v);
+                    cols[k] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / fadeM)));
+                    if (i < n && j < n) { tris.Add(k); tris.Add(k + n + 1); tris.Add(k + 1); tris.Add(k + 1); tris.Add(k + n + 1); tris.Add(k + n + 2); }
+                }
+            mesh.vertices = verts; mesh.uv = uvs; mesh.colors = cols; mesh.triangles = tris.ToArray();
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

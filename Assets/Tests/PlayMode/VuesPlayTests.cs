@@ -111,6 +111,46 @@ namespace TaxiKmer.PlayModeTests
                     Object.Destroy(person.Root);
                 }
             }
+            // TAXI_LOT16=1 : rendu du monde, lot 16 (crête des collines, bleuté du fond, mont Fébé, terre à grande échelle, coulures de fenêtres).
+            if (System.Environment.GetEnvironmentVariable("TAXI_LOT16") == "1")
+            {
+                var fov0 = cam.fieldOfView;
+                var p0 = t.position + Vector3.up * 1.6f;
+                var heading = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg;
+                // Crêtes : quatre caps à 40° de champ, légèrement relevés.
+                for (var n = 0; n < 4; n++)
+                {
+                    cam.fieldOfView = 40f; cam.transform.position = p0; cam.transform.rotation = Quaternion.Euler(-4f, heading + n * 90f, 0f);
+                    yield return null; yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_crete" + n + ".png"));
+                }
+                // Bleuté du fond : télé étroite (14°) sur la ligne de collines, deux caps.
+                for (var n = 0; n < 2; n++)
+                {
+                    cam.fieldOfView = 14f; cam.transform.position = p0 + Vector3.up * 6f; cam.transform.rotation = Quaternion.Euler(-1f, heading + n * 180f, 0f); // 7,6 m : au-dessus des toits voisins
+                    yield return null; yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_fond" + n + ".png"));
+                }
+                // Mont Fébé : angle 1,1 rad (x = cos, z = sin) autour de la caméra.
+                cam.fieldOfView = 30f; cam.transform.position = p0 + Vector3.up * 6f;
+                cam.transform.rotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(1.1f), 0.06f, Mathf.Sin(1.1f)));
+                yield return null; yield return null;
+                Shoot(cam, Path.Combine(dir, tag + "_febe.png"));
+                // Terre à grande échelle : vue plongeante depuis 70 m.
+                cam.fieldOfView = 60f; cam.transform.position = t.position + Vector3.up * 70f - t.forward * 40f;
+                cam.transform.rotation = Quaternion.Euler(38f, heading, 0f);
+                yield return null; yield return null;
+                Shoot(cam, Path.Combine(dir, tag + "_terre.png"));
+                cam.fieldOfView = fov0;
+                // Fenêtres de près (coulures) : mur le plus proche à gauche, 2,2 m, deux étages.
+                foreach (var (name, side, ahead, dist) in new[] { ("fenetre_a", -1f, 9f, 2.4f), ("fenetre_b", -1f, 20f, 2.4f), ("fenetre_c", 1f, 15f, 2.4f) })
+                {
+                    cam.transform.position = p0 + t.forward * ahead + t.right * (side * 1.2f) + Vector3.up * 1.2f;
+                    cam.transform.rotation = Quaternion.LookRotation(t.right * side * dist + t.forward * 0.2f + Vector3.up * 0.25f);
+                    yield return null;
+                    Shoot(cam, Path.Combine(dir, tag + "_" + name + ".png"));
+                }
+            }
             // TAXI_VIE=1 : la rue vit (dos du kiosque, grill et sa fumée en suite de 4 images espacées de 0,5 s, piéton de près).
             if (System.Environment.GetEnvironmentVariable("TAXI_VIE") == "1")
             {

@@ -191,7 +191,7 @@ namespace TaxiKmer.Core.World
                 AtlasQuad(m, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz, s.Window, 4, 4);
                 FacadeDetails.WindowFrame(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
                 FacadeDetails.Reveal(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);
-                if ((s.Sign + k + (int)(y * 2f)) % 3 != 0) FacadeDetails.Streak(fine, ax, az, dx, dz, center, y + 0.95f, nx, nz, 1.2f + ((k + s.Sign) % 3) * 0.4f);
+                if ((s.Sign + k + (int)(y * 2f)) % 5 != 0) FacadeDetails.Streak(fine, ax, az, dx, dz, center, y + 0.95f, nx, nz, 1.7f + ((k + s.Sign) % 3) * 0.5f);
                 // Variété déterministe par fenêtre : grille au rez-de-chaussée, sinon volet, climatiseur ou parabole.
                 var pick = Math.Abs(s.Sign * 31 + k * 17 + (int)(y * 3f)) % 7;
                 if (y < 0.1f) FacadeDetails.Grille(fine, ax, az, dx, dz, center - 0.6f, 1.2f, y + 0.95f, y + 2.25f, nx, nz);

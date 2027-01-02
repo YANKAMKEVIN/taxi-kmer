@@ -14,6 +14,7 @@ namespace TaxiKmer.Driving
     public sealed class HorizonView : MonoBehaviour
     {
         private Camera _camera;
+        public const float PeakAngle = 1.1f;
 
         public static HorizonView Create(Transform parent, Camera camera)
         {
@@ -23,9 +24,9 @@ namespace TaxiKmer.Driving
             view._camera = camera;
             var far = camera != null ? Mathf.Max(250f, camera.farClipPlane) : 450f;
             // Du plus loin au plus près : les teintes passent du bleu brumeux au vert sombre. Les cimes dépassent les toits.
-            view.Ring("Collines du fond", far * 0.97f, 3, 30f, 58f, new Color(0.4f, 0.54f, 0.62f), 2990, true);
-            view.Ring("Collines du milieu", far * 0.88f, 2, 18f, 40f, new Color(0.24f, 0.4f, 0.33f), 2991, false);
-            view.Ring("Collines proches", far * 0.78f, 1, 10f, 26f, new Color(0.15f, 0.31f, 0.19f), 2992, false);
+            view.Ring("Collines du fond", far * 0.97f, 3, 30f, 58f, new Color(0.4f, 0.54f, 0.62f), 2990, true, 0.05f);
+            view.Ring("Collines du milieu", far * 0.88f, 2, 18f, 40f, new Color(0.24f, 0.4f, 0.33f), 2991, false, 0.12f);
+            view.Ring("Collines proches", far * 0.78f, 1, 10f, 26f, new Color(0.15f, 0.31f, 0.19f), 2992, false, 0.16f);
             view.Silhouettes(far * 0.775f, 1, 10f, 26f);
             return view;
         }
@@ -33,15 +34,16 @@ namespace TaxiKmer.Driving
         /// <summary>Bruit lisse dans [-1, 1] : produit de sinusoïdes à fréquences basses (au plus 4 colonnes par période).</summary>
         private static float Noise(float angle, float y)
         {
-            return 0.5f * Mathf.Sin(angle * 140f + y * 0.35f) * Mathf.Sin(angle * 83f - y * 0.5f)
-                + 0.3f * Mathf.Sin(angle * 37f + y * 0.15f) + 0.2f * Mathf.Sin(angle * 11f - y * 0.05f);
+            // Les deux sinusoïdes rapides dépendent autant de la hauteur que de l'angle : des plaques, jamais des colonnes verticales.
+            return 0.5f * Mathf.Sin(angle * 61f + y * 0.9f) * Mathf.Sin(angle * 43f - y * 1.3f)
+                + 0.3f * Mathf.Sin(angle * 23f + y * 0.45f) + 0.2f * Mathf.Sin(angle * 9f - y * 0.2f);
         }
 
-        private void Ring(string name, float radius, int seed, float minH, float maxH, Color colour, int queue, bool mont)
+        private void Ring(string name, float radius, int seed, float minH, float maxH, Color colour, int queue, bool mont, float amp)
         {
             var data = new MeshData();
             HorizonRidge.BuildGrid(data, radius, -20f, minH, maxH, 540, seed, 5);
-            if (mont) HorizonRidge.AddPeak(data, radius, 1.1f, 0.2f, maxH * 1.3f, -20f, 8);
+            if (mont) HorizonRidge.AddPeak(data, radius, PeakAngle, 0.2f, maxH * 1.3f, -20f, 8);
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
@@ -55,7 +57,14 @@ namespace TaxiKmer.Driving
                 var a = Mathf.Atan2(v.Z, v.X);
                 // Pied plus sombre, crête à peine éclaircie ; taches d'arbres : plus foncé/plus clair par paquets, en hauteur aussi.
                 var baseCol = Color.Lerp(colour * 0.78f, Color.Lerp(colour, new Color(0.75f, 0.85f, 0.9f), 0.03f), k);
-                var tone = 1f + 0.16f * Noise(a, v.Y);
+                var tone = 1f + amp * Noise(a, v.Y);
+                if (mont && Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, PeakAngle * Mathf.Rad2Deg)) < 25f && v.Y > 5f)
+                {
+                    // Le Fébé est boisé : plaques de cimes d'arbres (clair/sombre, un peu plus vert en bas), sur la pente seulement.
+                    var patch = Mathf.Sin(a * 190f + v.Y * 1.7f) * Mathf.Sin(a * 131f - v.Y * 2.3f) + 0.6f * Mathf.Sin(a * 77f + v.Y * 0.8f);
+                    tone += 0.17f * patch;
+                    baseCol = Color.Lerp(baseCol, new Color(0.2f, 0.4f, 0.3f), Mathf.Clamp01(1f - v.Y / 60f) * 0.45f);
+                }
                 cols[i] = (baseCol * tone).linear;
                 cols[i].a = 1f;
             }
@@ -83,15 +92,17 @@ namespace TaxiKmer.Driving
             for (var i = 0; i < 260; i++)
             {
                 var cluster = Mathf.Sin(i * 0.19f) + Mathf.Sin(i * 0.071f + 1f); // quartiers : des paquets, des vides
-                if (cluster < 0.15f || Hash(i * 5) < 0.2f) continue;
+                if (cluster < 0.45f || Hash(i * 5) < 0.3f) continue;
                 var a = i / 260f * Mathf.PI * 2f;
-                var baseH = HorizonRidge.Height(a, minH, maxH, seed) - 1.2f;
-                var w = 4f + Hash(i * 13) * 7f;
-                var h = 2f + Hash(i * 17) * 3.5f;
+                var baseH = HorizonRidge.Height(a, minH, maxH, seed) - 2.4f; // enfoncées dans la crête : plus de blocs posés dessus
+                var w = 3f + Hash(i * 13) * 5f;
+                var h = 1.6f + Hash(i * 17) * 2.4f;
                 var da = w / radius;
                 var shade = 0.8f + Hash(i * 29) * 0.5f;
                 var wall = new Color(0.17f, 0.26f, 0.2f) * shade;
-                var roof = Hash(i * 3) < 0.5f ? new Color(0.3f, 0.2f, 0.16f) * shade : new Color(0.24f, 0.27f, 0.3f) * shade; // tôle rouillée ou grise
+                var haze = new Color(0.22f, 0.36f, 0.3f); // teinte du plan : les toits s'y fondent (plus de blocs sombres « lego »)
+                var roof = Color.Lerp(Hash(i * 3) < 0.5f ? new Color(0.3f, 0.2f, 0.16f) * shade : new Color(0.24f, 0.27f, 0.3f) * shade, haze, 0.45f);
+                wall = Color.Lerp(wall, haze, 0.3f);
                 Box(data, cols, radius * 0.985f, a, da, baseH, baseH + h, wall);
                 Gable(data, cols, radius * 0.985f, a, da, baseH + h, 0.9f + Hash(i * 7) * 1.2f, roof);
                 var r = Hash(i * 31);

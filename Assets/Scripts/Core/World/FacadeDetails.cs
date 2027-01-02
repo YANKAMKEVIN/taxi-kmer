@@ -72,8 +72,8 @@ namespace TaxiKmer.Core.World
         {
             var m = set[CitySlot.BlotchDark];
             const float off = 0.2f;
-            // Deux traînées superposées (large et fine) : la teinte se cumule au centre.
-            foreach (var half in new[] { 0.45f, 0.22f })
+            // Trois traînées superposées (large, moyenne, fine) : la teinte se cumule au centre, la coulure se lit de loin.
+            foreach (var half in new[] { 0.5f, 0.32f, 0.17f })
             {
                 float x0 = ax + dx * (center - half), z0 = az + dz * (center - half), x1 = ax + dx * (center + half), z1 = az + dz * (center + half);
                 Quad(m, new Vec3(x0 + nx * off, sillY - len, z0 + nz * off), new Vec3(x1 + nx * off, sillY - len, z1 + nz * off),
