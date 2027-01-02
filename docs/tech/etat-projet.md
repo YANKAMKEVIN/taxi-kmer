@@ -163,3 +163,10 @@ Planche avant/après (12 mêmes points de vue) : `docs/design/da/monde-lot16-ava
 - **Dos du kiosque** : poignée et cadenas, tuyau de descente, rayure de rouille sous le toit, bouteille de gaz rouillée. Vérifié sur `kiosque_dos`, encore sobre.
 - **Coulures** : trois traînées (0,5 / 0,32 / 0,17 m), plus longues (1,7 à 2,7 m), sur 4 fenêtres sur 5 ; lisibles de loin sur la planche.
 - **Tests** : dotnet 492/492, EditMode 434/434. **Non vérifié** : performance sur A17 (non mesuré), niveaux Bas et Haut non capturés, PlayMode complet laissé à la CI.
+
+## Lot 17 — rendu aux niveaux Bas et Haut (branche claude/lot-17)
+
+Planche Bas / Moyen / Haut sur les mêmes vues : `docs/design/da/niveaux-lot17.png` (captures `TAXI_QUALITE=Bas|Haut` + `TAXI_LOT16=1`, plus `TAXI_PLUIE=1` pour la pluie). Relu : 12 vues du lot 16, conduite, 3/4, ciel, roulage, pluie, aux trois niveaux.
+- **Défauts propres au niveau Bas, corrigés** : (1) ciel vide, les nuages étaient coupés : ils restent, en version allégée du shader `TaxiKmer/Clouds` (3 octaves au lieu de 5, un seul échantillon, global `_TaxiLowFx` posé par `DayLightView`) ; (2) pluie sans aucune goutte : 450 gouttes par seconde au Bas (1 500 Moyen, 4 200 Haut), toujours sans éclaboussures.
+- **Constaté et laissé tel quel (choix de niveau)** : pas d'oiseaux, de fumée ni de poussière au Bas ; pas de post-traitement ; distance de tracé 300 m (collines, façades, crêtes cohérentes avec Moyen, pas de trou). Haut et Moyen sont très proches en image fixe (ombres, bloom et SSAO discrets).
+- **Non vérifié** : coût GPU des nuages allégés et des gouttes au Bas sur téléphone (A17 non mesuré) ; images par seconde non mesurées ; pluie de nuit et orage non capturés.

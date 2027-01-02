@@ -1,5 +1,5 @@
 // Couche de nuages qui dérivent : bruit fractal en coordonnées monde (aucune texture), dôme centré sur la caméra,
-// teinté par le soleil et le ciel, qui s'efface vers l'horizon dans la brume. Coupé au niveau Bas.
+// teinté par le soleil et le ciel, qui s'efface vers l'horizon dans la brume. Au niveau Bas (_TaxiLowFx = 1) : version légère (3 octaves, un seul échantillon), pour ne pas laisser un ciel vide.
 Shader "TaxiKmer/Clouds"
 {
     Properties
@@ -42,12 +42,14 @@ Shader "TaxiKmer/Clouds"
                 float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f);
                 return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), f.x), f.y);
             }
-            float Fbm(float2 p) { float a = 0.5, s = 0; for (int k = 0; k < 5; k++) { s += a * Noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+            float _TaxiLowFx;
+            float Fbm(float2 p) { float a = 0.5, s = 0; for (int k = 0; k < (_TaxiLowFx > 0.5 ? 3 : 5); k++) { s += a * Noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
             half4 Frag(V i) : SV_Target
             {
                 float2 p = (i.ws.xz + _Drift.xy * _Time.y) * _Scale;
                 float f = Fbm(p);
-                float lit = Fbm(p + float2(0.06, 0.04));          // second échantillon décalé vers le soleil : dessous plus sombres
+                if (_TaxiLowFx > 0.5) f = saturate(0.63 + (f - 0.4375) * 2.4); // 3 octaves : moyenne et écart recentrés sur ceux de 5 octaves, sinon aucun nuage
+                float lit = _TaxiLowFx > 0.5 ? f - 0.02 : Fbm(p + float2(0.06, 0.04));          // second échantillon décalé vers le soleil : dessous plus sombres
                 half cov = smoothstep(1.0 - _Cover - 0.04, 1.0 - _Cover + 0.1, f);
                 half shade = saturate(0.55 + (f - lit) * 6.0);
                 Light l = GetMainLight();

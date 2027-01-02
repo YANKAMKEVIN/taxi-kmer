@@ -233,7 +233,7 @@ namespace TaxiKmer.Rendering
             var low = quality == "Bas";
             _volume.enabled = !low;
             Shader.SetGlobalFloat("_TaxiWind", low ? 0f : 1f); // vent des feuillages (shader TaxiKmer/Foliage)
-            if (_clouds != null) _clouds.gameObject.SetActive(!low);
+            Shader.SetGlobalFloat("_TaxiLowFx", low ? 1f : 0f); // nuages allégés (et non coupés) au niveau Bas : un ciel vide faisait « trou »
             _bloom.active = !low && (PostFxSwitch.Mode == null || PostFxSwitch.Mode == "bloom"); // léger au niveau Moyen, un peu plus fort au niveau Haut
             _bloom.intensity.value = quality == "Haut" ? 0.55f : 0.4f;
             _bloom.threshold.value = quality == "Haut" ? 0.85f : 0.8f; // Moyen est en LDR : seuil sous 1 pour que ciel, tôle et carrosserie accrochent
