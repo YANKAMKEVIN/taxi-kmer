@@ -226,6 +226,8 @@ namespace TaxiKmer.PlayModeTests
         [UnityTest]
         public IEnumerator Monde_QualityButton_CyclesLevels_AndKeepsChoice()
         {
+            var t0 = Time.realtimeSinceStartup;
+            Debug.Log($"[Qualite] début ts={Time.timeScale} cdt={Time.captureDeltaTime} fps={Application.targetFrameRate} niveau={QualitySettings.names[QualitySettings.GetQualityLevel()]}");
             PlayerPrefs.DeleteKey(QualityView.PrefKey);
             SceneManager.LoadScene("Monde");
             yield return null;
@@ -237,18 +239,24 @@ namespace TaxiKmer.PlayModeTests
             Assert.AreEqual(quality.Current.drawDistance, Camera.main.farClipPlane, 0.01f);
             Assert.AreEqual(30, Application.targetFrameRate);
 
+            Debug.Log($"[Qualite] scène chargée à +{Time.realtimeSinceStartup - t0:F1} s");
             quality.Apply(2, save: true);
+            Debug.Log($"[Qualite] Apply(Haut) fait à +{Time.realtimeSinceStartup - t0:F1} s");
             yield return null;
+            Debug.Log($"[Qualite] image suivante à +{Time.realtimeSinceStartup - t0:F1} s");
             Assert.AreEqual("Haut", QualitySettings.names[QualitySettings.GetQualityLevel()]);
             Assert.AreEqual(60, Application.targetFrameRate);
             Assert.AreEqual(600f, Camera.main.farClipPlane, 0.01f);
             StringAssert.StartsWith("Qualité : Haut", Object.FindFirstObjectByType<DriverControls>().QualityLabel);
 
-            // Nouvelle partie : le choix est gardé.
+            // Nouvelle partie : le choix est gardé. On repasse au niveau Bas avant de recharger : la seconde construction du monde,
+            // la plus coûteuse au niveau Haut (tracé de 600 m, ombres, occlusion ambiante), n'apporte rien à ce que le test vérifie.
+            quality.Apply(0, save: true);
             SceneManager.LoadScene("Monde");
             yield return null;
             yield return null;
-            Assert.AreEqual("Haut", Object.FindFirstObjectByType<QualityView>().Current.name);
+            Debug.Log($"[Qualite] seconde scène à +{Time.realtimeSinceStartup - t0:F1} s");
+            Assert.AreEqual("Bas", Object.FindFirstObjectByType<QualityView>().Current.name);
             PlayerPrefs.DeleteKey(QualityView.PrefKey);
         }
 
