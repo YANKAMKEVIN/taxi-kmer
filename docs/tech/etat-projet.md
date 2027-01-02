@@ -111,7 +111,7 @@
 
 ## Reportés
 
-- **Lot 7 (monde)** : toits « lego » sur la crête des collines (blocs sombres) ; fines bandes verticales dans le bleuté du fond ; texture d'arbres sur le mont Fébé (lisse aujourd'hui) ; variation de teinte de la terre à grande échelle (retirée après une dalle claire, à refaire avec un fondu) ; dos du kiosque à capturer (seul le flanc est vérifié) ; coulures sous les fenêtres à peine lisibles ; performances sur A17 non mesurées (collines 540 segments, balcons à barreaux).
+- **Lot 7 (monde)** : traité au lot 16 (ci-dessous), sauf : performances sur A17 non mesurées (collines 540 segments, balcons à barreaux).
 
 **Lot visible 8 (sons)** : tout est synthétisé par script (aucun téléchargement, aucune licence tierce) dans `Core/Ux/RoadSounds.cs` et `SoundSynth.cs` : moteur à harmoniques de 40 Hz avec souffle d'admission, klaxons de taxi (boucle), de moto, de camion et de minibus, marteaux de marché (boucle de 4 s), pluie sur la tôle (boucle de 4 s), tonnerre. L'ambiance tire des klaxons variés (voiture 55 %, moto 20 %, camion 13 %, minibus 12 %) et fait monter la pluie en fondu de 2 s quand `RoadView.Raining`, avec un tonnerre toutes les 25 à 75 s [D]. Volumes par famille (moteur, klaxons, ambiance, pluie, effets, voix) dans `Resources/Data/sound.json` (0 à 2), lus par `SoundSettings`. `SoundCatalog` liste les 20 sons ; `SoundCatalogTests` vérifie pour chacun existence, durée, niveau moyen, absence de saturation, raccord de boucle, extinction des sons brefs et reproductibilité. Non vérifié : écoute réelle (Mac muet pendant les tests), niveaux relatifs à régler à l'oreille par Kevin.
 
@@ -151,3 +151,15 @@ Détail et tableaux : `docs/tech/mesures-lot13.md`, section « Lot 14 ». Résum
 ## Test de parcours stable sous charge (claude/verif-15)
 
 L'échec intermittent « Jour suivant : attendu 2, obtenu 1 » venait du test : conduite accélérée ×4 avec le pas de temps réel de la machine. Machine lente → grands pas de simulation → le pilote automatique s'accroche, garde à vue, taxi saisi, chauffeur renvoyé, donc nouvelle carrière au jour 1 (ou taxi quasi immobile : moins de 300 m roulés). Correction : `Time.captureDeltaTime = 1/30` pendant le test (chaque image simule 1/30 s quelle que soit la charge) et délais comptés en images, plus aucune limite en secondes réelles. Reproduction : `TAXI_LENT=<ms>` ajoute une attente par image (3 échecs sur 3 à 150 ms avant la correction ; 10 réussites sur 10 à 60 ms avec 4 processeurs occupés après). Le test exige maintenant que le pilote ne soit pas renvoyé le premier jour : les journées restent tirées au hasard, donc un renvoi réel du pilote ferait échouer le test avec ce message clair. À voir plus tard : d'autres tests PlayMode (Vues, UiVues, Lod, MondeScene) attendent encore en secondes réelles.
+
+
+## Lot 16 — rendu du monde, suite du lot 7 (branche claude/lot-16)
+
+Planche avant/après (12 mêmes points de vue) : `docs/design/da/monde-lot16-avant-apres.png` ; captures : `TAXI_LOT16=1` (+ `TAXI_VIE=1`, `TAXI_FACADE=1`, `TAXI_AVANCE=750`, `TAXI_SEC=1`) avec `VuesPlayTests`, planche par `tools/art/planche_lot16.py avant apres`.
+- **Toits « lego » de la crête** : `HorizonView.Silhouettes` : moins de maisons, plus petites, enfoncées de 2,4 m dans la crête, teintes mêlées de 45 % à celle du plan (plus de blocs sombres). Vérifié en téléobjectif (`fond0`, `fond1`).
+- **Bandes verticales du bleuté** : venaient du bruit de teinte (colonnes en angle). Nouveau bruit à plaques (angle et hauteur liés) et amplitude par plan (0,05 fond, 0,12 milieu, 0,16 proche). Bandes disparues en `fond0`.
+- **Mont Fébé** : plaques de cimes d'arbres (clair/sombre) sur la pente, plus vert au pied ; visible sur `fenetre_a`/`fenetre_b` (la vue dédiée `febe` vise un immeuble : à recadrer).
+- **Terre à grande échelle** : `EarthVariation` en grille 9 x 9 avec alpha de sommet (shader `TaxiKmer/Decal` : l'alpha de sommet multiplie désormais celui de la texture, 1 par défaut) : fondu de 250 m au bord, plus de dalle. **Effet discret sur les captures** (non amélioré en contraste).
+- **Dos du kiosque** : poignée et cadenas, tuyau de descente, rayure de rouille sous le toit, bouteille de gaz rouillée. Vérifié sur `kiosque_dos`, encore sobre.
+- **Coulures** : trois traînées (0,5 / 0,32 / 0,17 m), plus longues (1,7 à 2,7 m), sur 4 fenêtres sur 5 ; lisibles de loin sur la planche.
+- **Tests** : dotnet 492/492, EditMode 434/434. **Non vérifié** : performance sur A17 (non mesuré), niveaux Bas et Haut non capturés, PlayMode complet laissé à la CI.

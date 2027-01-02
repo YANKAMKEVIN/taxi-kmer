@@ -189,6 +189,12 @@ namespace TaxiKmer.Core.World
             FacadeDetails.Grille(set, bx, bz, dx, dz, f.Width - 1.2f, 0.7f, 1.2f, 1.9f, nx, nz);
             FacadeDetails.Slab(set.Get(PropBuilder.Stall), bx, bz, dx, dz, f.Width - 1.1f, 0.9f, 0f, 0.5f, nx, nz, 0.5f, 0.1f, true);
             FacadeDetails.Slab(set.Get(PropBuilder.Stall), bx, bz, dx, dz, f.Width - 0.9f, 0.7f, 0.5f, 0.9f, nx, nz, 0.45f, 0.15f, true);
+            // Dos moins sobre : poignée et cadenas sur la porte, tuyau de descente, bouteille de gaz, rayure de rouille sous le toit.
+            FacadeDetails.Slab(set[CitySlot.Lamp], bx, bz, dx, dz, 1.0f, 0.1f, 0.95f, 1.05f, nx, nz, 0.12f);
+            FacadeDetails.Slab(set[CitySlot.RoofRust], bx, bz, dx, dz, 1.0f, 0.1f, 0.8f, 0.92f, nx, nz, 0.13f);
+            FacadeDetails.Slab(set[CitySlot.Lamp], bx, bz, dx, dz, 0.05f, 0.1f, 0f, 2.2f, nx, nz, 0.1f);
+            FacadeDetails.Slab(set[CitySlot.RoofRust], bx, bz, dx, dz, 0.15f, f.Width - 0.3f, 2.05f, 2.2f, nx, nz, 0.07f);
+            FacadeDetails.Slab(set[CitySlot.RoofRust], bx, bz, dx, dz, f.Width - 0.45f, 0.28f, 0f, 0.75f, nx, nz, 0.3f, 0.25f, true);
             FacadeDetails.FootShadow(set, bx, bz, dx, dz, f.Width, nx, nz);
             foreach (var sgn in new[] { -1f, 1f })
             {

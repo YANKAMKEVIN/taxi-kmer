@@ -30,16 +30,17 @@ Shader "TaxiKmer/Decal"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST; half4 _BaseColor; half _Light;
             CBUFFER_END
-            struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; };
-            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; };
-            V Vert(A i) { V o; o.cs = TransformObjectToHClip(i.pos.xyz); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); return o; }
+            struct A { float4 pos : POSITION; float2 uv : TEXCOORD0; half4 col : COLOR; };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; half fade : TEXCOORD1; };
+            // L'alpha de sommet (1 par défaut sur les maillages sans couleurs) sert de fondu aux bords des grands décalques.
+            V Vert(A i) { V o; o.cs = TransformObjectToHClip(i.pos.xyz); o.uv = TRANSFORM_TEX(i.uv, _BaseMap); o.fade = i.col.a; return o; }
             half4 Frag(V i) : SV_Target
             {
                 half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 Light l = GetMainLight();
                 half3 day = l.color * 0.55 + SampleSH(float3(0, 1, 0));
                 half3 c = t.rgb * lerp(half3(1, 1, 1), day, _Light);
-                return half4(c, t.a);
+                return half4(c, t.a * i.fade);
             }
             ENDHLSL
         }
